@@ -1,0 +1,85 @@
+#include "./state.h"
+#include "../sockets.h"
+#include "../messages/message.h"
+#include "../messages/message_queue.h"
+#include <thread>
+
+using namespace std;
+
+Listening::Listening(int skt) {
+	this->skt = skt;
+	thread t(&Listening::record, this);
+	t.detach();
+}
+
+void Listening::record() {
+	uint8_t buffer[MAX_PKT];
+	sockaddr addr{};
+
+	while (true) {
+		socklen_t length = sizeof(sockaddr);
+
+		size_t recvd = recvfrom(skt, buffer, MAX_PKT, 0, &addr, &length);
+
+		sockaddr_in addr_in = *reinterpret_cast<sockaddr_in *>(&addr);
+		Message m = Message::from_bytes(buffer, recvd);
+
+		pair<uint32_t, unsigned short> key(addr_in.sin_addr.s_addr, addr_in.sin_port);
+		
+		connections_mtx.lock();
+		auto value = connections.find(key);
+		if (value != connections.end()) {
+			vector<uint8_t> packet(recvd);
+
+			for (int i = 0; i < recvd; i++)
+				packet[i] = buffer[i];
+				
+			value->second->write(m.get_sequence_num(), packet);
+		} else if (m.is_syn() && recvd == sizeof(header)) {
+			tuple<uint32_t, unsigned short, unsigned> t(addr_in.sin_addr.s_addr, addr_in.sin_port, m.get_sequence_num());
+			
+			requests_mtx.lock();
+			requests.push(t);
+			requests_mtx.unlock();
+			requests_semaphore.release();
+		}
+		connections_mtx.unlock();
+	}
+}
+
+unique_ptr<SecureSocket>Listening::accept() {
+	// Esperar a que llegue algún SYN
+	cout << "Esperando SYN..." << endl;
+	requests_semaphore.acquire();
+
+	requests_mtx.lock();
+	auto request = requests.front();
+	requests.pop();
+	requests_mtx.unlock();
+	
+	// Enviar SYN ACK
+	sockaddr_in addr{};
+	addr.sin_family = AF_INET;
+	addr.sin_addr.s_addr = get<0>(request);
+	addr.sin_port = get<1>(request);
+	
+	Message m = Message::create_synack(get<2>(request) + 1);
+	auto bytes = m.to_bytes();
+	cout << "Enviando SYN ACK a " << ntohs(addr.sin_port) << endl;
+	if (sendto(skt, (void *) bytes.first, bytes.second, 0, reinterpret_cast<const sockaddr *>(&addr), sizeof(sockaddr_in)) < 0)
+		perror("send");
+
+	delete bytes.first;
+
+	cout << "SYN ACK enviado" << endl;
+	shared_ptr<MessageQueue> msgq = make_shared<MessageQueue>();
+	connections_mtx.lock();
+	connections.insert(pair(pair(get<0>(request), get<1>(request)), msgq));
+	connections_mtx.unlock();
+
+	return move(make_unique<SecureSocket>(move(make_unique<Server>(skt, this, addr, msgq))));
+}
+
+void Listening::disconnect(sockaddr_in addr) {
+	connections.erase(connections.find(pair(addr.sin_addr.s_addr, addr.sin_port)));
+}
