@@ -42,16 +42,17 @@ void SecureSocket::send(const void *buffer, size_t size) {
 	state->send(buffer, size);
 }
 
-void SecureSocket::recieve() {
-	state->recieve();
+vector<uint8_t> SecureSocket::recieve() {
+	return state->recieve();
 }
 
 void atender(unique_ptr<SecureSocket> client) {
-	client->recieve();
-	const char* msg = "hola udp";
+	while (true) {
+		auto v = client->recieve();
+		v.push_back('!');
 
-	client->send(msg, std::strlen(msg));
-	this_thread::sleep_for(std::chrono::seconds(1));
+		client->send(v.data(), v.size());
+	}
 }
 
 void llamar() {
@@ -64,30 +65,17 @@ void llamar() {
 	skt.bind(addr);
 	addr.sin_port = htons(8090);
 	skt.connect(addr);
-	const char* msg = "hooola";
+	string s;
 
-	cout << "Enviando" << endl;
-	skt.send(msg, std::strlen(msg));
-	this_thread::sleep_for(std::chrono::seconds(1));
-	cout << "Reciviendo" << endl;
-	skt.recieve();
-	this_thread::sleep_for(std::chrono::seconds(10));
-
-	SecureSocket skt2;
-	addr.sin_family = AF_INET;
-	addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-	addr.sin_port = htons(8086);
-
-	skt2.bind(addr);
-	addr.sin_port = htons(8090);
-	skt2.connect(addr);
-	msg = "hooosla";
-
-	cout << "Enviando" << endl;
-	skt2.send(msg, std::strlen(msg));
-	this_thread::sleep_for(std::chrono::seconds(1));
-	cout << "Reciviendo" << endl;
-	skt2.recieve();
+	while (true) {
+		cout << "> ";
+		getline(cin, s);
+		skt.send(s.data(), s.size());
+		auto v = skt.recieve();
+		for (auto i : v)
+			cout << i;
+		cout << endl;
+	}
 }
 
 int main() {

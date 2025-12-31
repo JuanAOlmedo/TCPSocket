@@ -27,5 +27,5 @@ public:
 	void listen();
 	unique_ptr<SecureSocket> accept();
 	void send(const void *buffer, size_t size);
-	void recieve();
+	vector<uint8_t> recieve();
 };

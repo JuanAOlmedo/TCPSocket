@@ -28,7 +28,7 @@ public:
 	virtual void close();
 	virtual void bind(const sockaddr_in addr);
 	virtual void send(const void *buffer, size_t size);
-	virtual void recieve();
+	virtual vector<uint8_t> recieve();
 	virtual unique_ptr<State> listen();
 	virtual unique_ptr<SecureSocket>accept();
 	virtual unique_ptr<State> connect(const sockaddr_in addr);
@@ -58,7 +58,7 @@ public:
 	Connected(int skt, sockaddr_in address);
 	Connected(int skt, sockaddr_in address, shared_ptr<MessageQueue> in_queue);
 	void send(const void *buffer, size_t size) override;
-	void recieve() override;
+	vector<uint8_t> recieve() override;
 };
 
 class Listening;

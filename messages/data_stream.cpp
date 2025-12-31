@@ -27,17 +27,23 @@ void DataStream::remove_first(unsigned max_bytes) {
 	auto front = stream.front();
 
 	if (front.second.size() <= max_bytes) {
+		unsigned size = front.second.size();
+
 		stream.erase(stream.begin());
+
+		if (!stream.empty())
+			base = stream.front().first;
+		else
+			base += size;
 	} else {
 		front.second.erase(front.second.begin(), front.second.begin() + max_bytes);
 		front.first += max_bytes;
 
 		stream.erase(stream.begin());
 		stream.push_front(front);
-	}
-	
-	if (!stream.empty())
+
 		base = stream.front().first;
+	}
 }
 
 
@@ -53,25 +59,32 @@ void DataStream::remove_until(unsigned seq_num) {
 	auto front = stream.front();
 
 	if (front.second.size() <= max_bytes) {
+		unsigned size = front.second.size();
+
 		stream.erase(stream.begin());
+		
+		if (!stream.empty())
+			base = stream.front().first;
+		else
+			base += size;
 	} else {
 		front.second.erase(front.second.begin(), front.second.begin() + max_bytes);
 		front.first += max_bytes;
 
 		stream.erase(stream.begin());
 		stream.push_front(front);
-	}
 
-	base = stream.front().first;
+		base = stream.front().first;
+	}
 }
 
 pair<unsigned, vector<uint8_t>> DataStream::read_first(unsigned max_bytes) {
 	shared_lock lock(mtx);
 
-	if (stream.empty())
+	if (stream.empty()) 
 		return pair(0, vector<uint8_t>{});
 
-	return stream.front();
+	return pair(stream.front().first, vector<uint8_t>{stream.front().second.begin(), stream.front().second.begin() + max_bytes});
 }
 
 void DataStream::write(unsigned seq_num, vector<uint8_t> bytes) {
