@@ -1,17 +1,126 @@
-#include "./message_queue.h"
+#include "./data_stream.h"
+#include <chrono>
+#include <iostream>
 
 using namespace std;
 
-vector<uint8_t> MessageQueue::read() {
-	mtx.lock_shared();
-	vector<uint8_t> res = move(stream);
-	mtx.unlock_shared();
-
-	return res;
+DataStream::DataStream(unsigned base) {
+	this->base = base;
 }
 
-void MessageQueue::write(vector<uint8_t> bytes) {
-	mtx.lock();
-	stream.insert(stream.end(), bytes.cbegin(), bytes.cend());
-	mtx.unlock();
+void DataStream::wait_for_data() {
+	data.acquire();
+}
+
+void DataStream::wait_for_removal(unsigned time) {
+	chrono::milliseconds ms{time};
+	ack.try_acquire_for(ms);
+}
+
+void DataStream::remove_first(unsigned max_bytes) {
+	ack.release();
+
+	unique_lock lock(mtx);
+	if (stream.empty())
+		return;
+
+	auto front = stream.front();
+
+	if (front.second.size() <= max_bytes) {
+		stream.erase(stream.begin());
+	} else {
+		front.second.erase(front.second.begin(), front.second.begin() + max_bytes);
+		front.first += max_bytes;
+
+		stream.erase(stream.begin());
+		stream.push_front(front);
+	}
+	
+	if (!stream.empty())
+		base = stream.front().first;
+}
+
+
+void DataStream::remove_until(unsigned seq_num) {
+	ack.release();
+
+	unique_lock lock(mtx);
+	unsigned max_bytes = seq_num - base;
+
+	if (stream.empty() || seq_num <= base)
+		return;
+
+	auto front = stream.front();
+
+	if (front.second.size() <= max_bytes) {
+		stream.erase(stream.begin());
+	} else {
+		front.second.erase(front.second.begin(), front.second.begin() + max_bytes);
+		front.first += max_bytes;
+
+		stream.erase(stream.begin());
+		stream.push_front(front);
+	}
+
+	base = stream.front().first;
+}
+
+pair<unsigned, vector<uint8_t>> DataStream::read_first(unsigned max_bytes) {
+	shared_lock lock(mtx);
+
+	if (stream.empty())
+		return pair(0, vector<uint8_t>{});
+
+	return stream.front();
+}
+
+void DataStream::write(unsigned seq_num, vector<uint8_t> bytes) {
+	unique_lock lock(mtx);
+
+	auto it = stream.begin();
+	while (it != stream.end() && it->first < seq_num)
+		it++;
+
+	if (it != stream.begin()) {
+		auto prev = std::prev(it);
+
+		if (seq_num <= prev->first + prev->second.size())
+			prev->second.insert(prev->second.end(), bytes.begin() + prev->first + prev->second.size() - seq_num, bytes.end());
+		else
+			stream.insert(it, pair(seq_num, bytes));
+	} else {
+		stream.insert(it, pair(seq_num, bytes));
+		base = seq_num;
+	}
+
+ 	if (it != stream.end() && it->first <= seq_num + bytes.size()) {
+		auto prev = std::prev(it);
+
+ 		prev->second.insert(prev->second.end(), it->second.begin() + seq_num + bytes.size() - it->first, it->second.end());
+ 	}
+
+	data.release();
+}
+
+void DataStream::write(vector<uint8_t> &bytes) {
+	unique_lock lock(mtx);
+
+	if (stream.empty()) {
+		stream.push_front(pair(base, bytes));
+	} else {
+		auto &back = stream.back();
+		back.second.insert(
+		    back.second.end(),
+		    bytes.begin(),
+		    bytes.end()
+		);
+	}
+
+	data.release();
+}
+
+unsigned DataStream::get_base() {
+	shared_lock lock(mtx);
+
+	return base;
 }

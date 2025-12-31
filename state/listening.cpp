@@ -1,7 +1,6 @@
 #include "./state.h"
 #include "../sockets.h"
 #include "../messages/message.h"
-#include "../messages/message_queue.h"
 #include <thread>
 
 using namespace std;
@@ -19,7 +18,12 @@ void Listening::record() {
 	while (true) {
 		socklen_t length = sizeof(sockaddr);
 
-		size_t recvd = recvfrom(skt, buffer, MAX_PKT, 0, &addr, &length);
+		ssize_t recvd = recvfrom(skt, buffer, MAX_PKT, 0, &addr, &length);
+		
+		if (recvd < 0) {
+		    perror("recvfrom");
+		    return;
+		}
 
 		sockaddr_in addr_in = *reinterpret_cast<sockaddr_in *>(&addr);
 		Message m = Message::from_bytes(buffer, recvd);
@@ -28,13 +32,10 @@ void Listening::record() {
 		
 		connections_mtx.lock();
 		auto value = connections.find(key);
-		if (value != connections.end()) {
-			vector<uint8_t> packet(recvd);
 
-			for (int i = 0; i < recvd; i++)
-				packet[i] = buffer[i];
-				
-			value->second->write(m.get_sequence_num(), packet);
+		if (value != connections.end()) {
+			value->second->push(m);
+			cout << "AAA";
 		} else if (m.is_syn() && recvd == sizeof(header)) {
 			tuple<uint32_t, unsigned short, unsigned> t(addr_in.sin_addr.s_addr, addr_in.sin_port, m.get_sequence_num());
 			
@@ -43,6 +44,7 @@ void Listening::record() {
 			requests_mtx.unlock();
 			requests_semaphore.release();
 		}
+
 		connections_mtx.unlock();
 	}
 }
@@ -72,14 +74,20 @@ unique_ptr<SecureSocket>Listening::accept() {
 	delete bytes.first;
 
 	cout << "SYN ACK enviado" << endl;
+
 	shared_ptr<MessageQueue> msgq = make_shared<MessageQueue>();
+	unique_ptr<Server> server = make_unique<Server>(skt, this, addr, msgq);
+	server->start();
+
 	connections_mtx.lock();
 	connections.insert(pair(pair(get<0>(request), get<1>(request)), msgq));
 	connections_mtx.unlock();
 
-	return move(make_unique<SecureSocket>(move(make_unique<Server>(skt, this, addr, msgq))));
+	return make_unique<SecureSocket>(move(server));
 }
 
 void Listening::disconnect(sockaddr_in addr) {
+	connections_mtx.lock();
 	connections.erase(connections.find(pair(addr.sin_addr.s_addr, addr.sin_port)));
+	connections_mtx.unlock();
 }

@@ -6,11 +6,13 @@ SRC := \
 	sockets.cpp \
 	state/state.cpp \
 	state/client.cpp \
+	state/server.cpp \
 	state/connected.cpp \
 	state/initialized.cpp \
 	state/listening.cpp \
 	messages/message.cpp \
-	messages/message_queue.cpp
+	messages/message_queue.cpp \
+	messages/data_stream.cpp
 
 OBJ := $(SRC:.cpp=.o)
 

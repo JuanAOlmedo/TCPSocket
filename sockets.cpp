@@ -51,6 +51,7 @@ void atender(unique_ptr<SecureSocket> client) {
 	const char* msg = "hola udp";
 
 	client->send(msg, std::strlen(msg));
+	this_thread::sleep_for(std::chrono::seconds(1));
 }
 
 void llamar() {
@@ -67,8 +68,10 @@ void llamar() {
 
 	cout << "Enviando" << endl;
 	skt.send(msg, std::strlen(msg));
+	this_thread::sleep_for(std::chrono::seconds(1));
 	cout << "Reciviendo" << endl;
 	skt.recieve();
+	this_thread::sleep_for(std::chrono::seconds(10));
 
 	SecureSocket skt2;
 	addr.sin_family = AF_INET;
@@ -82,6 +85,7 @@ void llamar() {
 
 	cout << "Enviando" << endl;
 	skt2.send(msg, std::strlen(msg));
+	this_thread::sleep_for(std::chrono::seconds(1));
 	cout << "Reciviendo" << endl;
 	skt2.recieve();
 }

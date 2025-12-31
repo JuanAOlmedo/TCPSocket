@@ -46,7 +46,9 @@ unique_ptr<State> Initialized::connect(const sockaddr_in addr) {
 		 && addr_in.sin_port == addr.sin_port // Tiene que ser del receptor
 		 && addr_in.sin_addr.s_addr == addr.sin_addr.s_addr) {
 		cout << "Conectado" << endl;
-		return move(make_unique<Connected>(skt, addr));
+		auto client = make_unique<Client>(skt, addr);
+		client->start();
+		return client;
 	}
 
 	throw runtime_error("Error en la conexión");

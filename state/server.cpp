@@ -1,26 +1,30 @@
 #include "./state.h"
 #include "../sockets.h"
 #include "../messages/message.h"
-#include "../messages/message_queue.h"
 #include <thread>
 
 using namespace std;
 
-Server::Server(int skt, Listening *parent, sockaddr_in address, shared_ptr<MessageQueue> msgq) {
-	this->skt = skt;
+Server::Server(int skt, Listening *parent, sockaddr_in address, shared_ptr<MessageQueue> in_queue)
+	: Connected(skt, address, in_queue) {
 	this->parent = parent;
-	this->address = address;
-	this->msgq = msgq;
+	thread t(&Server::sender, this);
+	t.detach();
 }
 
-void Server::recieve() {
-	auto m = msgq->read_message();
-	
-	for (auto i: m)
-		cout << i;
-	cout << endl;
+void Server::start() {
+    sender_thread = std::thread(&Server::sender, this);
+    processor_thread = std::thread(&Server::processor, this);
 }
 
 void Server::close() {
+	running.store(false);
+
+    if (sender_thread.joinable())
+        sender_thread.join();
+
+    if (processor_thread.joinable())
+        processor_thread.join();
+
 	parent->disconnect(address);
 }

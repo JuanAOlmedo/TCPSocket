@@ -9,9 +9,10 @@
 #include <forward_list>
 #include <mutex>
 #include "../messages/message.h"
-#include "../messages/message_queue.h"
 #include <semaphore>
 #include <tuple>
+#include "../messages/data_stream.h"
+#include "../messages/message_queue.h"
 
 #define MAX_PKT 65536
 
@@ -23,8 +24,6 @@ class State {
 protected:
 	int skt;
 	sockaddr_in address;
-	unsigned send_base;
-	unsigned expected_seq_num;
 public:
 	virtual void close();
 	virtual void bind(const sockaddr_in addr);
@@ -43,9 +42,49 @@ public:
 	unique_ptr<State> connect(const sockaddr_in addr) override;
 };
 
+class Connected: public State {
+protected:
+	MessageQueue out_queue;
+	shared_ptr<MessageQueue> in_queue;
+	DataStream send_stream, stream;
+	unsigned expected_seq_num;
+	unsigned congestion_window;
+	thread sender_thread, processor_thread;
+	atomic<bool> running{true};
+
+	void sender();
+	void processor();
+public:
+	Connected(int skt, sockaddr_in address);
+	Connected(int skt, sockaddr_in address, shared_ptr<MessageQueue> in_queue);
+	void send(const void *buffer, size_t size) override;
+	void recieve() override;
+};
+
+class Listening;
+
+class Server: public Connected {
+private:
+	Listening *parent;
+public:
+	void start();
+	void close() override;
+	Server(int skt, Listening *parent, sockaddr_in address, shared_ptr<MessageQueue> in_queue);
+};
+
+class Client: public Connected {
+private:
+	thread reciever_thread;
+	void reciever();
+public:
+	void start();
+	void close() override;
+	Client(int skt, sockaddr_in address);
+};
+
 class Listening: public State {
 private:
-	map<pair<uint32_t, unsigned short>, shared_ptr<DataStream>> connections;
+	map<pair<uint32_t, unsigned short>, shared_ptr<MessageQueue>> connections;
 	queue<tuple<uint32_t, unsigned short, unsigned>> requests;
 	mutex requests_mtx;
 	mutex connections_mtx;
@@ -55,27 +94,4 @@ public:
 	Listening(int skt);
 	unique_ptr<SecureSocket> accept() override;
 	void disconnect(sockaddr_in addr);
-};
-
-class Connected: public State {
-private:
-	void record();
-	virtual shared_ptr<DataStream> send_stream;
-	virtual shared_ptr<DataStream> stream;
-public:
-	void send(const void *buffer, size_t size) override;
-	void recieve() override;
-};
-
-class Server: public Connected {
-private:
-	Listening *parent;
-public:
-	void close() override;
-	Server(int skt, Listening *parent, sockaddr_in address, shared_ptr<MessageQueue> msgq);
-};
-
-class Client: public Connected {
-public:
-	Client(int skt, sockaddr_in address);
 };
