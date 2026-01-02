@@ -12,6 +12,7 @@ Connected::Connected(int skt, sockaddr_in address)
         : stream(1), send_stream(1), out_queue() {
 	this->skt = skt;
 	this->address = address;
+	expected_seq_num = 1;
 	congestion_window = MTU;
 };
 
@@ -19,6 +20,7 @@ Connected::Connected(int skt, sockaddr_in address, shared_ptr<MessageQueue> in_q
         : stream(1), send_stream(1), out_queue(), in_queue(move(in_queue)) {
 	this->skt = skt;
 	this->address = address;
+	expected_seq_num = 1;
 	congestion_window = MTU;
 };
 
@@ -28,26 +30,47 @@ void Connected::sender() {
 		if (message.has_value()) {
 			auto bytes = message->to_bytes();
 
-			cout << bytes.second << endl;
-
 			if (sendto(skt, (void *) bytes.first, bytes.second, 0, reinterpret_cast<const sockaddr *>(&address), sizeof(sockaddr_in)) < 0)
-				perror("sedasdsand");
+				perror("send");
 
 			delete bytes.first;
 		}
 	}
 }
 
+void Connected::generate_messages() {
+	pair<unsigned, vector<uint8_t>> data = send_stream.read_first(congestion_window);
+
+	if (data.second.size() > 0) {
+		unsigned messages_required = data.second.size() / MTU;
+		for (int i = 0; i <= messages_required; i++) {
+			unsigned size = (i == messages_required) ? data.second.size() - MTU * messages_required : MTU;
+
+			Message response((uint8_t *) data.second.data() + i * MTU, size);
+
+			response.set_ack(true);
+			response.set_sequence_num(data.first);
+			response.set_ack_num(expected_seq_num);
+
+			out_queue.push(response);
+		}
+	}
+}
+
 void Connected::processor() {
 	bool ack_arrived_since_last_send = false;
+	unsigned last_byte_sent;
+	unsigned timer = 1000;
+
 	while (running.load()) {
-		optional<Message> m = in_queue->pop(1000);
+		optional<Message> m = in_queue->pop(timer);
 
 		if (m.has_value()) {
 			if (m->is_ack()) {
 				ack_arrived_since_last_send = true;
 				send_stream.remove_until(m->get_ack_num());
 				congestion_window += MTU;
+				timer = 1000;
 			}
 
 			if (m->get_payload_length() > 0) {
@@ -68,38 +91,14 @@ void Connected::processor() {
 				out_queue.push(response);
 			}
 
-			if (!ack_arrived_since_last_send) {
-				pair<unsigned, vector<uint8_t>> data = send_stream.read_first(congestion_window);
-
-				if (data.second.size() > 0) {
-					unsigned messages_required = data.second.size() / MTU;
-					for (int i = 0; i < messages_required; i++) {
-						unsigned size = (i == messages_required - 1) ? data.second.size() - MTU * messages_required : MTU;
-						
-						Message response((uint8_t *) data.second.data() + i * MTU, size);
-
-						response.set_ack(true);
-						response.set_sequence_num(data.first);
-						response.set_ack_num(expected_seq_num);
-
-						out_queue.push(response);
-					}
-				}
-			}
+			if (ack_arrived_since_last_send)
+				generate_messages();
 		} else {
 			ack_arrived_since_last_send = false;
 			congestion_window /= 2;
-			pair<unsigned, vector<uint8_t>> data = send_stream.read_first(congestion_window);
+			timer *= 2;
 
-			if (data.second.size() > 0) {
-				Message response((uint8_t *) data.second.data(), data.second.size());
-
-				response.set_ack(true);
-				response.set_sequence_num(data.first);
-				response.set_ack_num(expected_seq_num);
-
-				out_queue.push(response);
-			}
+			generate_messages();
 		}
 	}
 }

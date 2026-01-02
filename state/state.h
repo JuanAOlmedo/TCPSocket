@@ -43,6 +43,8 @@ public:
 };
 
 class Connected: public State {
+private:
+	void generate_messages();
 protected:
 	MessageQueue out_queue;
 	shared_ptr<MessageQueue> in_queue;

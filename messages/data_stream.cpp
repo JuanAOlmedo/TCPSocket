@@ -79,12 +79,18 @@ void DataStream::remove_until(unsigned seq_num) {
 }
 
 pair<unsigned, vector<uint8_t>> DataStream::read_first(unsigned max_bytes) {
-	shared_lock lock(mtx);
+	unique_lock lock(mtx);
 
 	if (stream.empty()) 
-		return pair(0, vector<uint8_t>{});
+		return {0, {}};
 
-	return pair(stream.front().first, vector<uint8_t>{stream.front().second.begin(), stream.front().second.begin() + max_bytes});
+	pair<unsigned, vector<uint8_t>> &front = stream.front();
+
+	if (front.second.size() < max_bytes)
+		max_bytes = front.second.size();
+
+	pair<unsigned, vector<uint8_t>> res = {front.first, vector<uint8_t>{front.second.begin(), front.second.begin() + max_bytes}};
+	return res;
 }
 
 void DataStream::write(unsigned seq_num, vector<uint8_t> bytes) {

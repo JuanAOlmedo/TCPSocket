@@ -3,6 +3,7 @@ CXXFLAGS := -std=c++23 -Wall -Wextra -Wpedantic -g
 TARGET   := app
 
 SRC := \
+	main.cpp \
 	sockets.cpp \
 	state/state.cpp \
 	state/client.cpp \
