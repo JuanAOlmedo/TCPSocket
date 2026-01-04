@@ -1,19 +1,21 @@
 #pragma once
 #include <unistd.h>
-#include <queue>
+#include <array>
 #include <mutex>
 #include <vector>
 #include <list>
 #include <condition_variable>
 
+#define BUFF_SIZE 65536
+
 using namespace std;
 
 class DataStream {
 private:
-	list<pair<unsigned, vector<uint8_t>>> stream;
-	unsigned base;
-	mutex mtx;
+	array<uint8_t, BUFF_SIZE> stream;
+	list<pair<unsigned, unsigned>> blocks;
 	bool empty;
+	mutex mtx;
 	condition_variable empty_cv;
 
 public:
@@ -29,8 +31,8 @@ public:
 	void remove_first(unsigned max_bytes);
 	void remove_until(unsigned seq_num);
 	pair<unsigned, vector<uint8_t>> read_first(unsigned max_bytes);
-	void write(unsigned seq_num, vector<uint8_t> bytes);
-	unsigned write(vector<uint8_t> &bytes);
+	void write(unsigned seq_num, const vector<uint8_t> &bytes);
+	unsigned write(const vector<uint8_t> &bytes);
 	unsigned get_base();
 	unsigned get_expected_seq_num();
 };
