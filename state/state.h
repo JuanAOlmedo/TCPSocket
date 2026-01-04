@@ -27,7 +27,7 @@ protected:
 public:
 	virtual void close();
 	virtual void bind(const sockaddr_in addr);
-	virtual void send(const void *buffer, size_t size);
+	virtual int send(const void *buffer, size_t size);
 	virtual vector<uint8_t> recieve();
 	virtual unique_ptr<State> listen();
 	virtual unique_ptr<SecureSocket>accept();
@@ -44,7 +44,7 @@ public:
 
 class Connected: public State {
 private:
-	void generate_messages();
+	void generate_messages(pair<unsigned, vector<uint8_t>> data);
 protected:
 	MessageQueue out_queue;
 	shared_ptr<MessageQueue> in_queue;
@@ -59,7 +59,7 @@ protected:
 public:
 	Connected(int skt, sockaddr_in address);
 	Connected(int skt, sockaddr_in address, shared_ptr<MessageQueue> in_queue);
-	void send(const void *buffer, size_t size) override;
+	int send(const void *buffer, size_t size) override;
 	vector<uint8_t> recieve() override;
 };
 

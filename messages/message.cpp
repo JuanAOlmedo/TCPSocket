@@ -79,6 +79,7 @@ void Message::set_sequence_num(unsigned num) {
 }
 
 void Message::set_ack_num(unsigned num) {
+	ack = true;
 	this->ack_num = num;
 }
 

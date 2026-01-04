@@ -121,11 +121,13 @@ void DataStream::write(unsigned seq_num, vector<uint8_t> bytes) {
 	data.release();
 }
 
-void DataStream::write(vector<uint8_t> &bytes) {
+unsigned DataStream::write(vector<uint8_t> &bytes) {
 	unique_lock lock(mtx);
+	data.release();
 
 	if (stream.empty()) {
 		stream.push_front(pair(base, bytes));
+		return base;
 	} else {
 		auto &back = stream.back();
 		back.second.insert(
@@ -133,13 +135,21 @@ void DataStream::write(vector<uint8_t> &bytes) {
 		    bytes.begin(),
 		    bytes.end()
 		);
+		return back.first + back.second.size();
 	}
-
-	data.release();
 }
 
 unsigned DataStream::get_base() {
 	shared_lock lock(mtx);
 
 	return base;
+}
+
+unsigned DataStream::get_expected_seq_num() {
+	shared_lock lock(mtx);
+
+	if (stream.empty())
+		return base;
+	else
+		return stream.front().first + stream.front().second.size();
 }

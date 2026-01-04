@@ -26,6 +26,6 @@ public:
 	void connect(const sockaddr_in addr);
 	void listen();
 	unique_ptr<SecureSocket> accept();
-	void send(const void *buffer, size_t size);
+	int send(const void *buffer, size_t size);
 	vector<uint8_t> recieve();
 };

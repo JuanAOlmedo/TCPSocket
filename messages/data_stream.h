@@ -30,6 +30,7 @@ public:
 	void remove_until(unsigned seq_num);
 	pair<unsigned, vector<uint8_t>> read_first(unsigned max_bytes);
 	void write(unsigned seq_num, vector<uint8_t> bytes);
-	void write(vector<uint8_t> &bytes);
+	unsigned write(vector<uint8_t> &bytes);
 	unsigned get_base();
+	unsigned get_expected_seq_num();
 };

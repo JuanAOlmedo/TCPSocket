@@ -36,8 +36,8 @@ unique_ptr<SecureSocket> SecureSocket::accept() {
 	return state->accept();
 }
 
-void SecureSocket::send(const void *buffer, size_t size) {
-	state->send(buffer, size);
+int SecureSocket::send(const void *buffer, size_t size) {
+	return state->send(buffer, size);
 }
 
 vector<uint8_t> SecureSocket::recieve() {
