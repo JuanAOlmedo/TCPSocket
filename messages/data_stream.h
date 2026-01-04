@@ -1,10 +1,10 @@
 #pragma once
 #include <unistd.h>
 #include <queue>
-#include <shared_mutex>
+#include <mutex>
 #include <vector>
 #include <list>
-#include <semaphore>
+#include <condition_variable>
 
 using namespace std;
 
@@ -12,9 +12,9 @@ class DataStream {
 private:
 	list<pair<unsigned, vector<uint8_t>>> stream;
 	unsigned base;
-	shared_mutex mtx;
-	binary_semaphore data{0};
-	binary_semaphore ack{0};
+	mutex mtx;
+	bool empty;
+	condition_variable empty_cv;
 
 public:
     DataStream() = default;
@@ -25,7 +25,7 @@ public:
 
 	DataStream(unsigned base);
 	void wait_for_data();
-	void wait_for_removal(unsigned time);
+	void wait_for_empty(unsigned time);
 	void remove_first(unsigned max_bytes);
 	void remove_until(unsigned seq_num);
 	pair<unsigned, vector<uint8_t>> read_first(unsigned max_bytes);

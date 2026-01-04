@@ -6,23 +6,21 @@
 #include <iostream>
 #include <random>
 
-#define MTU 20
+#define MTU 10
 
 using namespace std;
 
 Connected::Connected(int skt, sockaddr_in address)
-        : stream(1), send_stream(1), out_queue() {
+        : out_queue(), send_stream(1), stream(1) {
 	this->skt = skt;
 	this->address = address;
-	expected_seq_num = 1;
 	congestion_window = MTU;
 };
 
 Connected::Connected(int skt, sockaddr_in address, shared_ptr<MessageQueue> in_queue)
-        : stream(1), send_stream(1), out_queue(), in_queue(move(in_queue)) {
+        : out_queue(), in_queue(move(in_queue)), send_stream(1), stream(1) {
 	this->skt = skt;
 	this->address = address;
-	expected_seq_num = 1;
 	congestion_window = MTU;
 };
 
@@ -30,6 +28,7 @@ void Connected::sender() {
 	random_device rd;
 	mt19937 gen(rd());
 	uniform_real_distribution<double> dist(0.0, 1.0);
+	unsigned ack_sent_for = 0;
 
 	while (running.load()) {
 		optional<Message> message = out_queue.pop(2000);
@@ -40,10 +39,13 @@ void Connected::sender() {
 			continue;
 
 		// Si el mensaje no tiene cuerpo (es un ACK) y
-		// hay mensajes para mandar, no enviarlo.
-		if (message->get_payload_length() == 0 && !out_queue.empty())
+		// hay mensajes para mandar o ya se envió un ACK, no enviarlo.
+		unsigned expected_seq_num = stream.get_expected_seq_num();
+		if (message->get_payload_length() == 0
+			&& (!out_queue.empty() || ack_sent_for == expected_seq_num))
 			continue;
 
+		ack_sent_for = expected_seq_num;
 		message->set_ack_num(stream.get_expected_seq_num());
 		auto bytes = message->to_bytes();
 
@@ -66,13 +68,15 @@ void Connected::sender() {
 void Connected::generate_messages(pair<unsigned, vector<uint8_t>> data) {
 	if (data.second.size() > 0) {
 		unsigned messages_required = data.second.size() / MTU;
-		for (int i = 0; i <= messages_required; i++) {
+		for (unsigned i = 0; i <= messages_required; i++) {
 			unsigned size = (i == messages_required) ? data.second.size() - MTU * messages_required : MTU;
 
-			Message response((uint8_t *) data.second.data() + i * MTU, size);
-			response.set_sequence_num(data.first);
+			if (size > 0) {
+				Message response((uint8_t *) data.second.data() + i * MTU, size);
+				response.set_sequence_num(data.first + i * MTU);
 
-			out_queue.push(response);
+				out_queue.push(response);
+			}
 		}
 	}
 }
@@ -84,6 +88,7 @@ void Connected::processor() {
 		optional<Message> m = in_queue->pop(timer);
 
 		if (m.has_value()) {
+			cout << "Mensaje!" << endl;
 			if (m->is_ack()) {
 				send_stream.remove_until(m->get_ack_num());
 
@@ -105,8 +110,12 @@ void Connected::processor() {
 				out_queue.push(response);
 			}
 		} else {
-			congestion_window /= 2;
-			timer *= 2;
+			// TIMEOUT
+			if (congestion_window > MTU)
+				congestion_window /= 2;
+			
+			if (timer < 32000)
+				timer *= 2;
 
 			generate_messages(send_stream.read_first(MTU));
 		}
@@ -121,7 +130,7 @@ int Connected::send(const void *buffer, size_t size) {
 
 	generate_messages({seq_num, packet});
 
-	send_stream.wait_for_removal(1000);
+	send_stream.wait_for_empty(1000);
 
 	return (int) send_stream.get_base() - (int) seq_num;
 }

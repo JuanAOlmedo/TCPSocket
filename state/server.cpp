@@ -20,11 +20,11 @@ void Server::start() {
 void Server::close() {
 	running.store(false);
 
-    if (sender_thread.joinable())
-        sender_thread.join();
+	if (sender_thread.joinable())
+		sender_thread.join();
 
-    if (processor_thread.joinable())
-        processor_thread.join();
+	if (processor_thread.joinable())
+		processor_thread.join();
 
 	parent->disconnect(address);
 }

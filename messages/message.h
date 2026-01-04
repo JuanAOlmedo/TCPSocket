@@ -12,7 +12,7 @@
 struct header {
 	uint16_t sequence_num;
 	uint16_t ack_num;
-	uint8_t flags;
+	uint16_t flags;
 };
 
 using namespace std;
