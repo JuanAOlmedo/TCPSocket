@@ -1,6 +1,7 @@
 #include "./data_stream.h"
 #include <chrono>
 #include <iostream>
+#include <algorithm>
 
 using namespace std;
 
@@ -29,8 +30,7 @@ void DataStream::remove_first(unsigned max_bytes) {
 	if (empty)
 		return;
 
-	unsigned base = blocks.front().first,
-			 size = blocks.front().second;
+	auto [base, size] = blocks.front();
 
 	if (size <= max_bytes) {
 		blocks.pop_front();
@@ -66,14 +66,33 @@ pair<unsigned, vector<uint8_t>> DataStream::read_first(unsigned max_bytes) {
 	if (empty) 
 		return {0, {}};
 
-	unsigned base = blocks.front().first,
-			 size = blocks.front().second;
+	auto [base, size] = blocks.front();
 
 	if (size < max_bytes)
 		max_bytes = size;
 
-	vector<uint8_t> vec(stream.begin() + base, stream.begin() + base + max_bytes);
-	return {base, vec};
+	return {base, {stream.begin() + base, stream.begin() + base + max_bytes}};
+}
+
+void DataStream::insert_block(unsigned seq, unsigned size) {
+    if (size == 0)
+    	return;
+
+    unsigned start = seq,
+    		 end = seq + size;
+
+    auto it = blocks.begin();
+
+    while (it != blocks.end() && it->first + it->second < start)
+        it++;
+
+    while (it != blocks.end() && it->first <= end) {
+        start = min(start, it->first);
+        end = max(end, it->first + it->second);
+        it = blocks.erase(it);
+    }
+
+    blocks.insert(it, {start, end - start});
 }
 
 void DataStream::write(unsigned seq_num, const vector<uint8_t> &bytes) {
@@ -82,29 +101,9 @@ void DataStream::write(unsigned seq_num, const vector<uint8_t> &bytes) {
 	for (unsigned i = seq_num; i < seq_num + bytes.size(); i++)
 		stream[i] = bytes[i - seq_num];
 
-	auto it = blocks.begin();
-	while (it != blocks.end() && it->first < seq_num)
-		it++;
+	insert_block(seq_num, bytes.size());
 
-	if (it != blocks.begin()) {
-		auto prev = std::prev(it);
-
-		if (seq_num <= prev->first + prev->second
-			&& prev->first + prev->second < seq_num + bytes.size()) {
-			prev->second = seq_num + bytes.size() - prev->first;
-		} else
-			blocks.insert(it, pair(seq_num, bytes.size()));
-
-		prev = std::prev(it);
-
-	 	if (it != blocks.end() && it->first <= seq_num + bytes.size()) {
-	 		prev->second = it->first + it->second - prev->first;
-	 		blocks.erase(it);
-	 	}
-	} else if (it->first + it->second < seq_num + bytes.size())
-		it->second = seq_num + bytes.size() - it->first;
-
- 	if (empty) {
+ 	if (empty && bytes.size() > 0) {
 		empty = false;
 		lock.unlock();
 		empty_cv.notify_all();

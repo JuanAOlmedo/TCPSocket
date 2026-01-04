@@ -49,8 +49,8 @@ protected:
 	MessageQueue out_queue;
 	shared_ptr<MessageQueue> in_queue;
 	DataStream send_stream, stream;
-	unsigned congestion_window;
 	thread sender_thread, processor_thread;
+	atomic<unsigned> congestion_window{0};
 	atomic<bool> running{true};
 
 	void sender();
