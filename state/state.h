@@ -50,7 +50,7 @@ protected:
 	shared_ptr<MessageQueue> in_queue;
 	DataStream send_stream, stream;
 	thread sender_thread, processor_thread;
-	atomic<unsigned> congestion_window{0};
+	atomic<unsigned> congestion_window{0}, last_byte_sent{1};
 	atomic<bool> running{true};
 
 	void sender();
@@ -85,14 +85,18 @@ public:
 
 class Listening: public State {
 private:
+	thread reciever_thread;
 	map<pair<uint32_t, unsigned short>, shared_ptr<MessageQueue>> connections;
 	queue<tuple<uint32_t, unsigned short, unsigned>> requests;
 	mutex requests_mtx;
 	mutex connections_mtx;
 	counting_semaphore<> requests_semaphore{0};
-	void record();
+	atomic<bool> running{true};
+	void reciever();
 public:
+	void start();
 	Listening(int skt);
 	unique_ptr<SecureSocket> accept() override;
 	void disconnect(sockaddr_in addr);
+	void close() override;
 };

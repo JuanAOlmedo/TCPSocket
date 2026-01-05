@@ -7,22 +7,24 @@ using namespace std;
 
 Listening::Listening(int skt) {
 	this->skt = skt;
-	thread t(&Listening::record, this);
-	t.detach();
 }
 
-void Listening::record() {
+void Listening::start() {
+    reciever_thread = std::thread(&Listening::reciever, this);
+}
+
+void Listening::reciever() {
 	uint8_t buffer[MAX_PKT];
 	sockaddr addr{};
 
-	while (true) {
+	while (running.load()) {
 		socklen_t length = sizeof(sockaddr);
 
 		ssize_t recvd = recvfrom(skt, buffer, MAX_PKT, 0, &addr, &length);
 		
 		if (recvd < 0) {
 		    perror("recvfrom");
-		    return;
+		    continue;
 		}
 
 		sockaddr_in addr_in = *reinterpret_cast<sockaddr_in *>(&addr);
@@ -89,4 +91,12 @@ void Listening::disconnect(sockaddr_in addr) {
 	connections_mtx.lock();
 	connections.erase(connections.find(pair(addr.sin_addr.s_addr, addr.sin_port)));
 	connections_mtx.unlock();
+}
+
+void Listening::close() {
+	running.store(false);
+    ::close(skt);
+
+    if (reciever_thread.joinable())
+        reciever_thread.join();
 }

@@ -31,13 +31,14 @@ void Connected::sender() {
 	mt19937 gen(rd());
 	uniform_real_distribution<double> dist(0.0, 1.0);
 	unsigned ack_sent_for = 0;
+	unsigned last_byte_sent_l = 0;
 
 	while (running.load()) {
 		optional<Message> message = out_queue.pop(2000);
 
 		// No enviar el mensaje con probablidad 0.2
 		// para simular pérdida de paquetes.
-		if (!message.has_value() || dist(gen) < 0)
+		if (!message.has_value() || dist(gen) < 0.2)
 			continue;
 
 		// Si el mensaje no tiene cuerpo (es un ACK) y
@@ -46,6 +47,11 @@ void Connected::sender() {
 		if (message->get_payload_length() == 0
 			&& (!out_queue.empty() || ack_sent_for == expected_seq_num))
 			continue;
+
+		if (message->get_sequence_num() + message->get_payload_length() > last_byte_sent_l) {
+			last_byte_sent_l = message->get_sequence_num() + message->get_payload_length();
+			last_byte_sent.store(last_byte_sent_l);
+		}
 
 		ack_sent_for = expected_seq_num;
 		message->set_ack_num(expected_seq_num);
@@ -99,11 +105,14 @@ void Connected::processor() {
 				congestion_window.store(cwd);
 				timer = 1000;
 
-				auto bytes = send_stream.read_first(cwd);
+				auto [seq_num, bytes] = send_stream.read_first(cwd);
 
-				//generate_messages({bytes.first, vector(bytes.second.begin() + bytes_sent.load(), bytes.second.end())});
-				generate_messages(bytes);
-				//bytes_sent.store(cwd);
+				if (bytes.size() > 0) {
+					cout << last_byte_sent.load() << " " << seq_num << endl;
+					unsigned bytes_sent = last_byte_sent.load() - seq_num;
+
+					generate_messages({seq_num, {bytes.begin() + bytes_sent, bytes.end()}});
+				}
 			}
 
 			if (m->get_payload_length() > 0) {
@@ -125,8 +134,13 @@ void Connected::processor() {
 			
 			if (timer < 32000)
 				timer *= 2;
+			
+			auto bytes = send_stream.read_first(MTU);
 
-			generate_messages(send_stream.read_first(MTU));
+			if (last_byte_sent.load() < bytes.first + bytes.second.size())
+				last_byte_sent.store(bytes.first + bytes.second.size());
+
+			generate_messages(bytes);
 		}
 	}
 }
@@ -134,15 +148,18 @@ void Connected::processor() {
 int Connected::send(const void *buffer, size_t size) {
 	auto bytes = reinterpret_cast<const uint8_t *>(buffer);
 	vector<uint8_t> packet(bytes, bytes + size);
-	vector<uint8_t> packet2(bytes, bytes + min(size, static_cast<size_t>(congestion_window.load())));
 
-	unsigned seq_num = send_stream.write(packet);
+	send_stream.write(packet);
 
-	generate_messages({seq_num, packet2});
+	auto [seq_num, to_send] = send_stream.read_first(congestion_window.load());
+
+	unsigned bytes_sent = last_byte_sent.load() - seq_num;
+
+	generate_messages({seq_num, {to_send.begin() + bytes_sent, to_send.end()}});
 
 	send_stream.wait_for_empty(1000);
 
-	return (int) send_stream.get_base() - (int) seq_num;
+	return 0;
 }
 
 vector<uint8_t> Connected::recieve() {

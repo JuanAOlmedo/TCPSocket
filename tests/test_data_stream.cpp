@@ -52,6 +52,20 @@ TEST_CASE("Completar agujero permite lectura continua", "[DataStream]") {
     REQUIRE(out == vector<uint8_t>{1, 2, 3, 4, 5, 6});
 }
 
+TEST_CASE("Completar múltiples agujeros permite lectura continua", "[DataStream]") {
+    DataStream ds(0);
+
+    ds.write(0, {1, 2});
+    ds.write(4, {5, 6});
+    ds.write(8, {9, 10});
+
+    ds.write(1, {2, 3, 4, 5, 6, 7, 8, 9});
+
+    auto [base, out] = ds.read_first(10);
+
+    REQUIRE(out == vector<uint8_t>{1, 2, 3, 4, 5, 6, 7, 8, 9, 10});
+}
+
 TEST_CASE("remove_first elimina bytes contiguos", "[DataStream]") {
     DataStream ds(0);
 

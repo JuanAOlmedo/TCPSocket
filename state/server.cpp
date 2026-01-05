@@ -8,8 +8,6 @@ using namespace std;
 Server::Server(int skt, Listening *parent, sockaddr_in address, shared_ptr<MessageQueue> in_queue)
 	: Connected(skt, address, in_queue) {
 	this->parent = parent;
-	thread t(&Server::sender, this);
-	t.detach();
 }
 
 void Server::start() {

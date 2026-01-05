@@ -15,7 +15,9 @@ void Initialized::bind(const sockaddr_in addr) {
 }
 
 unique_ptr<State> Initialized::listen() {
-	return move(make_unique<Listening>(skt));
+	auto socket = make_unique<Listening>(skt);
+	socket->start();
+	return socket;
 }
 
 unique_ptr<State> Initialized::connect(const sockaddr_in addr) {

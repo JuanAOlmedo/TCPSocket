@@ -8,9 +8,6 @@ using namespace std;
 Client::Client(int skt, sockaddr_in address)
 	: Connected(skt, address) {
 	this->in_queue = make_shared<MessageQueue>();
-
-	thread t(&Client::reciever, this);
-	t.detach();
 }
 
 void Client::start() {
@@ -26,6 +23,9 @@ void Client::reciever() {
 	while (running.load()) {
 		socklen_t length = sizeof(sockaddr);
 		int recvd = recvfrom(skt, buffer, MAX_PKT, 0, &addr, &length);
+
+		if (recvd < 1)
+			continue; // Error
 		
 		if (length < sizeof(sockaddr_in) || (addr.sa_family != AF_INET && addr.sa_family != AF_UNSPEC))
 			continue; // No es IPv4
@@ -41,7 +41,7 @@ void Client::reciever() {
 
 void Client::close() {
 	running.store(false);
-    shutdown(skt, SHUT_RDWR);
+    ::close(skt);
 
     if (sender_thread.joinable())
         sender_thread.join();
@@ -51,6 +51,4 @@ void Client::close() {
 
     if (reciever_thread.joinable())
         reciever_thread.join();
-
-    ::close(skt);
 }
