@@ -64,7 +64,7 @@ TEST_CASE("send y recieve transmiten datos correctamente", "[SecureSocket][threa
     REQUIRE(accepted);
 
     const char msg[] = "hola socket";
-    int sent = client.send(msg, sizeof(msg));
+    client.send(msg, sizeof(msg));
 
     // esperar a que llegue
     this_thread::sleep_for(chrono::milliseconds(50));

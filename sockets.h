@@ -36,7 +36,7 @@ public:
 	unique_ptr<SecureSocket> accept();
 	// Se envía el buffer entero a través de la conexión
 	// de forma confiable
-	int send(const void *buffer, size_t size);
+	void send(const void *buffer, size_t size);
 	// Lee bytes que hayan llegado
 	vector<uint8_t> recieve();
 };

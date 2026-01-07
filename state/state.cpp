@@ -13,7 +13,7 @@ void State::bind(const sockaddr_in addr) {
 	throw runtime_error("Ya está conectado o escuchando");
 }
 
-int State::send(const void *buffer, size_t size) {
+void State::send(const void *buffer, size_t size) {
 	throw runtime_error("Conectar o escuchar antes");
 }
 
