@@ -24,6 +24,7 @@ private:
 	bool ack;
 	bool syn;
 	bool fin;
+	bool urgent;
 	uint8_t *payload;
 	unsigned payload_length;
 public:
@@ -40,10 +41,12 @@ public:
 	void set_ack(bool value);
 	void set_syn(bool value);
 	void set_fin(bool value);
+	void set_urgent();
 
 	bool is_ack();
 	bool is_syn();
 	bool is_fin();
+	bool is_urgent();
 	unsigned get_ack_num();
 	unsigned get_sequence_num();
 	pair<uint8_t *, unsigned> get_payload();

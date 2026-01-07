@@ -75,30 +75,6 @@ TEST_CASE("send y recieve transmiten datos correctamente", "[SecureSocket][threa
     REQUIRE(memcmp(received.data(), msg, sizeof(msg)) == 0);
 }
 
-/*TEST_CASE("recieve devuelve vacío si no hay datos", "[SecureSocket]") {
-    SecureSocket server;
-    server.bind(localhost_addr(40003));
-    server.listen();
-
-    unique_ptr<SecureSocket> accepted;
-
-    thread t([&] {
-        accepted = server.accept();
-    });
-
-    this_thread::sleep_for(chrono::milliseconds(50));
-
-    SecureSocket client;
-    client.connect(localhost_addr(40003));
-
-    t.join();
-
-    REQUIRE(accepted);
-
-    vector<uint8_t> data = accepted->recieve();
-    REQUIRE(data.empty());
-}*/
-
 TEST_CASE("send puede enviar buffers grandes", "[SecureSocket][thread]") {
     SecureSocket server;
     server.bind(localhost_addr(40004));

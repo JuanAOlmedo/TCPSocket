@@ -25,10 +25,10 @@ void DataStream::wait_for_empty(unsigned time) {
 		empty_cv.wait_for(lock, ms, [this]{ return this->empty; });
 }
 
-void DataStream::remove_first(unsigned max_bytes) {
+unsigned DataStream::remove_first(unsigned max_bytes) {
 	unique_lock lock(mtx);
 	if (empty)
-		return;
+		return 0;
 
 	auto [base, size] = blocks.front();
 
@@ -41,23 +41,27 @@ void DataStream::remove_first(unsigned max_bytes) {
 			lock.unlock();
 			empty_cv.notify_all();
 		}
+
+		return size;
 	} else {
 		blocks.pop_front();
 		blocks.push_front({base + max_bytes, size - max_bytes});
+
+		return max_bytes;
 	}
 }
 
 
-void DataStream::remove_until(unsigned seq_num) {
+unsigned DataStream::remove_until(unsigned seq_num) {
 	unique_lock lock(mtx);
 
 	if (seq_num <= blocks.front().first)
-		return;
+		return 0;
 
 	unsigned max_bytes = seq_num - blocks.front().first;
 	lock.unlock();
 
-	remove_first(max_bytes);
+	return remove_first(max_bytes);
 }
 
 pair<unsigned, vector<uint8_t>> DataStream::read_first(unsigned max_bytes) {

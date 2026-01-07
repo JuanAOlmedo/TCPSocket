@@ -6,9 +6,9 @@
 #include <iostream>
 #include <random>
 #include <algorithm>
+#include <chrono>
 
-
-#define MTU 1460
+#define MTU 10
 
 using namespace std;
 
@@ -30,8 +30,6 @@ void Connected::sender() {
 	random_device rd;
 	mt19937 gen(rd());
 	uniform_real_distribution<double> dist(0.0, 1.0);
-	unsigned ack_sent_for = 0;
-	unsigned last_byte_sent_l = 0;
 
 	while (running.load()) {
 		optional<Message> message = out_queue.pop(2000);
@@ -42,19 +40,17 @@ void Connected::sender() {
 			continue;
 
 		// Si el mensaje no tiene cuerpo (es un ACK) y
-		// hay mensajes para mandar o ya se envió un ACK, no enviarlo.
-		unsigned expected_seq_num = stream.get_expected_seq_num();
-		if (message->get_payload_length() == 0
-			&& (!out_queue.empty() || ack_sent_for == expected_seq_num))
-			continue;
+		// hay mensajes para mandar o ya se envió un ACK hace menos de 500ms, no enviarlo.
+		if (message->get_payload_length() == 0 && !message->is_urgent()) {
+			// Esperar hasta 250 milisegundos para enviar el ACK
+			optional<Message> next_message = out_queue.pop(250);
 
-		if (message->get_sequence_num() + message->get_payload_length() > last_byte_sent_l) {
-			last_byte_sent_l = message->get_sequence_num() + message->get_payload_length();
-			last_byte_sent.store(last_byte_sent_l);
+			// Si hay otro ACK para enviar, enviar solo ese como ACK
+			// cumulativo para los dos
+			if (next_message.has_value())
+				message = next_message;
 		}
 
-		ack_sent_for = expected_seq_num;
-		message->set_ack_num(expected_seq_num);
 		auto bytes = message->to_bytes();
 
 		int res = sendto(
@@ -76,16 +72,24 @@ void Connected::sender() {
 void Connected::generate_messages(pair<unsigned, vector<uint8_t>> data) {
 	if (data.second.size() > 0) {
 		unsigned messages_required = data.second.size() / MTU;
+		unsigned expected_seq_num = stream.get_expected_seq_num();
 		for (unsigned i = 0; i <= messages_required; i++) {
 			unsigned size = (i == messages_required) ? (data.second.size() - MTU * messages_required) : MTU;
 
 			if (size > 0) {
-				Message response((uint8_t *) data.second.data() + i * MTU, size);
+				Message response(
+					reinterpret_cast<uint8_t *>(data.second.data()) + i * MTU,
+					size
+				);
 				response.set_sequence_num(data.first + i * MTU);
+				response.set_ack_num(expected_seq_num);
 
 				out_queue.push(response);
 			}
 		}
+
+		if (last_byte_sent.load() < data.first + data.second.size())
+			last_byte_sent.store(data.first + data.second.size());
 	}
 }
 
@@ -97,32 +101,49 @@ void Connected::processor() {
 		optional<Message> m = in_queue->pop(timer);
 
 		if (m.has_value()) {
-			cout << "Mensaje!" << endl;
 			if (m->is_ack()) {
-				send_stream.remove_until(m->get_ack_num());
+				unsigned removed = send_stream.remove_until(m->get_ack_num());
 
-				cwd += MTU;
-				congestion_window.store(cwd);
-				timer = 1000;
+				if (removed > 0) {
+					cwd += removed;
+					congestion_window.store(cwd);
+					timer = 1000;
 
-				auto [seq_num, bytes] = send_stream.read_first(cwd);
+					auto [seq_num, bytes] = send_stream.read_first(cwd);
 
-				if (bytes.size() > 0) {
-					cout << last_byte_sent.load() << " " << seq_num << endl;
-					unsigned bytes_sent = last_byte_sent.load() - seq_num;
+					unsigned lbs = last_byte_sent.load();
+					if (lbs < seq_num + bytes.size()) {
+						unsigned bytes_sent = lbs - seq_num;
 
-					generate_messages({seq_num, {bytes.begin() + bytes_sent, bytes.end()}});
+						generate_messages({
+							seq_num + bytes_sent, {bytes.begin() + bytes_sent, bytes.end()}
+						});
+					}
 				}
 			}
 
 			if (m->get_payload_length() > 0) {
 				auto [buffer, size] = m->get_payload();
 
-				stream.write(m->get_sequence_num(), {buffer, buffer + size});
-
 				Message response(NULL, 0);
-				response.set_sequence_num(send_stream.get_base());
 
+				unsigned expected_seq_num = stream.get_expected_seq_num();
+				if (m->get_sequence_num() + size <= expected_seq_num) {
+					// Si el paquete ya llegó antes, enviar el ACK inmediatamente
+					response.set_urgent();
+				} else {
+					stream.write(m->get_sequence_num(), {buffer, buffer + size});
+
+					// Si el paquete llena un agujero en el stream (el expected_seq_num
+					// creció más de lo que debería solo con el paquete), enviar el ACK
+					// inmediatamente
+					expected_seq_num = stream.get_expected_seq_num();
+					if (m->get_sequence_num() + size < expected_seq_num)
+						response.set_urgent();
+				}
+
+				response.set_ack_num(expected_seq_num);
+				response.set_sequence_num(send_stream.get_base());
 				out_queue.push(response);
 			}
 		} else {
@@ -147,15 +168,15 @@ void Connected::processor() {
 
 int Connected::send(const void *buffer, size_t size) {
 	auto bytes = reinterpret_cast<const uint8_t *>(buffer);
-	vector<uint8_t> packet(bytes, bytes + size);
 
-	send_stream.write(packet);
+	send_stream.write({bytes, bytes + size});
 
 	auto [seq_num, to_send] = send_stream.read_first(congestion_window.load());
 
-	unsigned bytes_sent = last_byte_sent.load() - seq_num;
-
-	generate_messages({seq_num, {to_send.begin() + bytes_sent, to_send.end()}});
+	if (to_send.size() > 0) {
+		unsigned bytes_sent = last_byte_sent.load() - seq_num;
+		generate_messages({seq_num + bytes_sent, {to_send.begin() + bytes_sent, to_send.end()}});
+	}
 
 	send_stream.wait_for_empty(1000);
 

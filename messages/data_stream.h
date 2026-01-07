@@ -34,10 +34,10 @@ public:
 	void wait_for_empty(unsigned time);
 	// Elimina hasta los primeros max_bytes del stream (si es que los hay)
 	// si se encuentra un agujero, se para de borrar.
-	void remove_first(unsigned max_bytes);
+	unsigned remove_first(unsigned max_bytes);
 	// Elimina hasta el byte seq_num del stream
 	// si se encuentra un agujero, se para de borrar.
-	void remove_until(unsigned seq_num);
+	unsigned remove_until(unsigned seq_num);
 	// Lee hasta los primeros max_bytes del stream (si es que los hay)
 	pair<unsigned, vector<uint8_t>> read_first(unsigned max_bytes);
 	// Escribe bytes a partir del byte con número seq_num

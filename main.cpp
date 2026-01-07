@@ -5,16 +5,38 @@
 
 using namespace std;
 
+template<typename T>
+pair<vector<T>, vector<T>> split(const vector<T>& v, const T& sep) {
+    auto pos = find(v.begin(), v.end(), sep);
+    if (pos == v.end())
+        return {v, {}};
+    
+    vector<T> left(v.begin(), pos);         // [begin, pos)
+    vector<T> right(pos + 1, v.end());      // (pos, end)
+
+    return {move(left), move(right)};
+}
+
 void atender(unique_ptr<SecureSocket> client) {
 	string s;
+	vector<uint8_t> v;
+	getline(cin, s);
 
 	while (true) {
 		cout << "> ";
-		cin >> s;
+		getline(cin, s);
+		s.push_back('\n');
 
 		client->send(s.data(), s.size());
-		auto v = client->recieve();
-		for (auto i : v)
+		while (find(v.begin(), v.end(), '\n') == v.end()) {
+			auto r = client->recieve();
+			v.insert(v.end(), r.begin(), r.end());
+		}
+
+		auto [w, v2] = split(v, static_cast<uint8_t>('\n'));
+		v = v2;
+		
+		for (auto i : w)
 			cout << i;
 		cout << endl;
 	}

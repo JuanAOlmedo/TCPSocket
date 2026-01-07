@@ -45,6 +45,7 @@ Message::Message(uint8_t *payload, unsigned length, bool is_ack, bool is_syn, bo
 	this->fin = is_fin;
 	this->sequence_num = seq_num;
 	this->ack_num = ack_num;
+	urgent = false;
 }
 
 Message::Message(uint8_t *payload, unsigned length) {
@@ -60,6 +61,7 @@ Message::Message(uint8_t *payload, unsigned length) {
 	this->fin = false;
 	this->sequence_num = 0;
 	this->ack_num = 0;
+	urgent = false;
 }
 
 void Message::set_payload(uint8_t *payload, unsigned length) {
@@ -95,6 +97,10 @@ void Message::set_fin(bool value) {
 	fin = value;
 }
 
+void Message::set_urgent() {
+	urgent = true;
+}
+
 bool Message::is_ack() {
 	return ack;
 }
@@ -105,6 +111,10 @@ bool Message::is_syn() {
 
 bool Message::is_fin() {
 	return fin;
+}
+
+bool Message::is_urgent() {
+	return urgent;
 }
 
 unsigned Message::get_ack_num() {
