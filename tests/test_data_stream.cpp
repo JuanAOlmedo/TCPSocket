@@ -4,6 +4,7 @@
 #include <vector>
 #include <thread>
 #include <chrono>
+#include <atomic>
 
 using namespace std;
 
@@ -15,14 +16,14 @@ TEST_CASE("DataStream inicializa correctamente", "[DataStream]") {
 }
 
 TEST_CASE("Escritura secuencial simple", "[DataStream]") {
-    DataStream ds(0);
+    DataStream ds(1);
 
     vector<uint8_t> data = {1, 2, 3, 4};
-    ds.write(0, data);
+    ds.write(1, data);
 
     auto [base, out] = ds.read_first(10);
 
-    REQUIRE(base == 0);
+    REQUIRE(base == 1);
     REQUIRE(out == data);
 }
 
@@ -81,7 +82,12 @@ TEST_CASE("remove_first elimina bytes contiguos", "[DataStream]") {
 TEST_CASE("remove_until elimina hasta seq_num", "[DataStream]") {
     DataStream ds(10);
 
+    REQUIRE(ds.get_base() == 10);
+
     ds.write(10, {1, 2, 3, 4, 5});
+
+    REQUIRE(ds.get_base() == 10);
+
     ds.remove_until(13);
 
     REQUIRE(ds.get_base() == 13);

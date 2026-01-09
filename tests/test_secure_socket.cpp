@@ -100,6 +100,56 @@ TEST_CASE("send puede enviar buffers grandes", "[SecureSocket][thread]") {
     this_thread::sleep_for(chrono::milliseconds(10000));
 
     vector<uint8_t> received = accepted->recieve();
-    cout << "OK!";
     REQUIRE(received == big);
+}
+
+TEST_CASE("send puede enviar buffers más grandes que el del receptor", "[SecureSocket][thread]") {
+    SecureSocket server;
+    server.bind(localhost_addr(40004));
+	atomic<bool> running{true};
+    server.listen();
+    vector<uint8_t> recieved;
+
+    unique_ptr<SecureSocket> accepted;
+
+    thread server_thread([&] {
+        accepted = server.accept();
+    	recieved = accepted->recieve();
+
+    	while (running.load() && recieved.size() < 4 * 32 * 1024) {
+    		auto v = accepted->recieve();
+    		recieved.insert(recieved.end(), v.begin(), v.end());
+    	}
+    });
+
+    this_thread::sleep_for(chrono::milliseconds(50));
+
+    SecureSocket client;
+    client.connect(localhost_addr(40004));
+
+
+    vector<uint8_t> big(32 * 1024, 42);
+    vector<uint8_t> big2(32 * 1024, 41);
+
+    client.send(big.data(), big.size());
+    this_thread::sleep_for(chrono::milliseconds(2000));
+    client.send(big2.data(), big2.size());
+    this_thread::sleep_for(chrono::milliseconds(2000));
+    client.send(big.data(), big.size());
+    this_thread::sleep_for(chrono::milliseconds(2000));
+    client.send(big2.data(), big2.size());
+
+    unsigned count = 0;
+    while (server_thread.joinable() && count < 20) {
+    	this_thread::sleep_for(chrono::milliseconds(1000));
+    	count++;
+    }
+
+    running.store(false);
+    server_thread.join();
+
+    big.insert(big.end(), big2.begin(), big2.end());
+    big.insert(big.end(), big.begin(), big.end());
+
+    REQUIRE(recieved == big);
 }

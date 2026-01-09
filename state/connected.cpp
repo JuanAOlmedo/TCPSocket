@@ -8,7 +8,7 @@
 #include <algorithm>
 #include <chrono>
 
-#define MTU 500
+#define MTU 1460
 
 using namespace std;
 
@@ -129,8 +129,8 @@ void Connected::process_incoming_payload(uint8_t *buffer, unsigned size, unsigne
 }
 
 void Connected::processor() {
-	unsigned timer = 1000;
-	unsigned cwd = congestion_window.load();
+	unsigned timer = 100,
+			 cwd = congestion_window.load();
 
 	while (running.load()) {
 		optional<Message> m = in_queue->pop(timer);
@@ -142,7 +142,7 @@ void Connected::processor() {
 				if (removed > 0) {
 					cwd += removed;
 					congestion_window.store(cwd);
-					timer = 1000;
+					timer = 100;
 
 					generate_messages();
 				}

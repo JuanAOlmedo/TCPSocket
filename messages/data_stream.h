@@ -14,10 +14,12 @@ class DataStream {
 private:
 	array<uint8_t, BUFF_SIZE> stream;
 	list<pair<unsigned, unsigned>> blocks;
+	unsigned base;
 	bool empty;
 	mutex mtx;
 	condition_variable empty_cv;
 	void insert_block(unsigned seq, unsigned size);
+	unsigned normalize(unsigned pos);
 
 public:
     DataStream() = default;

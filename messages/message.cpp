@@ -1,14 +1,15 @@
 #include "./message.h"
 #include <memory.h>
+#include <iostream>
 
 using namespace std;
 
-Message Message::create_syn(unsigned seq_num) {
+Message Message::create_syn(uint32_t seq_num) {
 	Message m(NULL, 0, false, true, false, seq_num, 0);
 	return m;
 }
 
-Message Message::create_synack(unsigned ack_num) {
+Message Message::create_synack(uint32_t ack_num) {
 	Message m(NULL, 0, true, true, false, 0, ack_num);
 	return m;
 }
@@ -25,14 +26,14 @@ Message Message::from_bytes(uint8_t *data, unsigned length) {
 		(hdr->flags & ACK) != 0,
 		(hdr->flags & SYN) != 0,
 		(hdr->flags & FIN) != 0,
-		ntohs(hdr->sequence_num),
-		ntohs(hdr->ack_num)
+		ntohl(hdr->sequence_num),
+		ntohl(hdr->ack_num)
 	);
 
 	return message;
 }
 
-Message::Message(uint8_t *payload, unsigned length, bool is_ack, bool is_syn, bool is_fin, unsigned seq_num, unsigned ack_num) {
+Message::Message(uint8_t *payload, unsigned length, bool is_ack, bool is_syn, bool is_fin, uint32_t seq_num, uint32_t ack_num) {
 	if (length > 0) {
 		this->payload = new uint8_t[length];
 		memcpy(this->payload, payload, length);
@@ -76,11 +77,11 @@ void Message::set_payload(uint8_t *payload, unsigned length) {
 	this->payload_length = length;
 }
 
-void Message::set_sequence_num(unsigned num) {
+void Message::set_sequence_num(uint32_t num) {
 	this->sequence_num = num;
 }
 
-void Message::set_ack_num(unsigned num) {
+void Message::set_ack_num(uint32_t num) {
 	ack = true;
 	this->ack_num = num;
 }
@@ -117,11 +118,11 @@ bool Message::is_urgent() {
 	return urgent;
 }
 
-unsigned Message::get_ack_num() {
+uint32_t Message::get_ack_num() {
 	return ack_num;
 }
 
-unsigned Message::get_sequence_num() {
+uint32_t Message::get_sequence_num() {
 	return sequence_num;
 }
 
@@ -137,8 +138,8 @@ pair<uint8_t *, unsigned> Message::to_bytes() {
 	uint8_t *bytes = new uint8_t[sizeof(header) + payload_length];
 	header *hdr = reinterpret_cast<header *>(bytes);
 	hdr->flags = ack | (syn << 1) | (fin << 2);
-	hdr->sequence_num = htons(sequence_num);
-	hdr->ack_num = htons(ack_num);
+	hdr->sequence_num = htonl(sequence_num);
+	hdr->ack_num = htonl(ack_num);
 	
 	if (payload_length > 0)
 		memcpy(bytes + sizeof(header), payload, payload_length);
