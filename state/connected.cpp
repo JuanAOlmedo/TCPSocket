@@ -153,26 +153,29 @@ void Connected::processor() {
 				process_incoming_payload(buffer, size, m->get_sequence_num());
 			}
 		} else {
-			// TIMEOUT
-			if (cwd >= 2 * MTU) {
-				cwd /= 2;
-				congestion_window.store(cwd);
-			}
-			
-			if (timer < 32000)
-				timer *= 2;
-
 			auto [seq_num, buffer] = send_stream.read_first(MTU);
-			Message message(
-				reinterpret_cast<uint8_t *>(buffer.data()),
-				buffer.size(),
-				true, // Es ACK
-				false,
-				false,
-				seq_num,
-				stream.get_expected_seq_num()
-			);
-			out_queue.push(message);
+
+			if (buffer.size() > 0) {
+				// TIMEOUT
+				if (cwd >= 2 * MTU) {
+					cwd /= 2;
+					congestion_window.store(cwd);
+				}
+				
+				if (timer < 32000)
+					timer *= 2;
+
+				Message message(
+					reinterpret_cast<uint8_t *>(buffer.data()),
+					buffer.size(),
+					true, // Es ACK
+					false,
+					false,
+					seq_num,
+					stream.get_expected_seq_num()
+				);
+				out_queue.push(message);
+			}
 		}
 	}
 }
