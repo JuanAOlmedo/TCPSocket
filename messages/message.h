@@ -12,6 +12,7 @@
 struct header {
 	uint32_t sequence_num;
 	uint32_t ack_num;
+	uint16_t recieve_window;
 	uint16_t flags;
 };
 
@@ -21,6 +22,7 @@ class Message {
 private:
 	uint32_t sequence_num;
 	uint32_t ack_num;
+	uint16_t recieve_window;
 	bool ack;
 	bool syn;
 	bool fin;
@@ -32,12 +34,13 @@ public:
 	static Message create_syn(uint32_t seq_num);
 	static Message from_bytes(uint8_t *data, unsigned length);
 
-	Message(uint8_t *payload, unsigned length, bool is_ack, bool is_syn, bool is_fin, uint32_t seq_num, uint32_t ack_num);
+	Message(uint8_t *payload, unsigned length, bool is_ack, bool is_syn, bool is_fin, uint32_t seq_num, uint32_t ack_num, uint16_t recieve_window);
 	Message(uint8_t *payload, unsigned length);
 
 	void set_payload(uint8_t *payload, unsigned length);
 	void set_sequence_num(uint32_t num);
 	void set_ack_num(uint32_t num);
+	void set_recieve_window(uint16_t num);
 	void set_ack(bool value);
 	void set_syn(bool value);
 	void set_fin(bool value);
@@ -49,6 +52,7 @@ public:
 	bool is_urgent();
 	uint32_t get_ack_num();
 	uint32_t get_sequence_num();
+	uint16_t get_recieve_window();
 	pair<uint8_t *, unsigned> get_payload();
 	unsigned get_payload_length();
 	pair<uint8_t *, unsigned> to_bytes();

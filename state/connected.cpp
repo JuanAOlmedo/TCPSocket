@@ -69,39 +69,51 @@ void Connected::sender() {
 	}
 }
 
-void Connected::generate_messages() {
-	auto [seq_num, bytes] = send_stream.read_first(congestion_window.load());
+pair<unsigned, vector<uint8_t>> Connected::take_bytes() {
+	auto [base, bytes] = send_stream.read_first(
+		min(congestion_window.load(), recieve_window.load())
+	);
 
-	unsigned lbs = last_byte_sent.load();
-	if (lbs < seq_num + bytes.size()) {
-		unsigned bytes_sent = lbs - seq_num;
-		seq_num = seq_num + bytes_sent;
-		vector<uint8_t> to_send = {bytes.begin() + bytes_sent, bytes.end()};
+	unsigned lbs = last_byte_sent.load(),
+			 bytes_sent = lbs - base;
 
-		unsigned messages_required = to_send.size() / MTU,
+	if (bytes_sent < bytes.size())
+		return {base + bytes_sent, {bytes.begin() + bytes_sent, bytes.end()}};
+
+	return {0, {}};
+}
+
+void Connected::generate_messages(pair<unsigned, vector<uint8_t>> data) {
+	auto [seq_num, bytes] = data;
+
+	if (bytes.size() > 0) { 
+		unsigned messages_required = bytes.size() / MTU,
 		         expected_seq_num = stream.get_expected_seq_num(),
+		         base = send_stream.get_base(),
+		         local_recieve_window = BUFF_SIZE - (expected_seq_num - base),
 		         size = MTU;
 
 		for (unsigned i = 0; i <= messages_required; i++) {
 			if (i == messages_required) 
-				size = to_send.size() - MTU * messages_required;
+				size = bytes.size() - MTU * messages_required;
 
 			if (size > 0) {
 				Message response(
-					reinterpret_cast<uint8_t *>(to_send.data()) + i * MTU,
+					reinterpret_cast<uint8_t *>(bytes.data()) + i * MTU,
 					size,
 					true, // Es ACK
 					false,
 					false,
 					seq_num + i * MTU,
-					expected_seq_num
+					expected_seq_num,
+					local_recieve_window
 				);
 				out_queue.push(response);
 			}
 		}
 
-		if (last_byte_sent.load() < seq_num + to_send.size())
-			last_byte_sent.store(seq_num + to_send.size());
+		if (last_byte_sent.load() < seq_num + bytes.size())
+			last_byte_sent.store(seq_num + bytes.size());
 	}
 }
 
@@ -123,8 +135,11 @@ void Connected::process_incoming_payload(uint8_t *buffer, unsigned size, unsigne
 			response.set_urgent();
 	}
 
+	unsigned base = send_stream.get_base();
+
 	response.set_ack_num(expected_seq_num);
-	response.set_sequence_num(send_stream.get_base());
+	response.set_sequence_num(base);
+	response.set_recieve_window(BUFF_SIZE - (expected_seq_num - base));
 	out_queue.push(response);
 }
 
@@ -136,6 +151,8 @@ void Connected::processor() {
 		optional<Message> m = in_queue->pop(timer);
 
 		if (m.has_value()) {
+			recieve_window.store(m->get_recieve_window());
+
 			if (m->is_ack()) {
 				unsigned removed = send_stream.remove_until(m->get_ack_num());
 
@@ -144,7 +161,7 @@ void Connected::processor() {
 					congestion_window.store(cwd);
 					timer = 100;
 
-					generate_messages();
+					generate_messages(take_bytes());
 				}
 			}
 
@@ -165,16 +182,7 @@ void Connected::processor() {
 				if (timer < 32000)
 					timer *= 2;
 
-				Message message(
-					reinterpret_cast<uint8_t *>(buffer.data()),
-					buffer.size(),
-					true, // Es ACK
-					false,
-					false,
-					seq_num,
-					stream.get_expected_seq_num()
-				);
-				out_queue.push(message);
+				generate_messages({seq_num, buffer});
 			}
 		}
 	}
@@ -184,7 +192,7 @@ void Connected::send(const void *buffer, size_t size) {
 	auto bytes = reinterpret_cast<const uint8_t *>(buffer);
 
 	send_stream.write({bytes, bytes + size});
-	generate_messages();
+	generate_messages(take_bytes());
 
 	send_stream.wait_for_empty(1000);
 }

@@ -6,7 +6,7 @@
 #include <list>
 #include <condition_variable>
 
-#define BUFF_SIZE 65536
+#define BUFF_SIZE 65535
 
 using namespace std;
 
