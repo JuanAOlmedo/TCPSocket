@@ -13,14 +13,14 @@
 using namespace std;
 
 Connected::Connected(int skt, sockaddr_in address)
-        : out_queue(), send_stream(1), stream(1) {
+        : rtt_calculator(), out_queue(), send_stream(1), stream(1) {
 	this->skt = skt;
 	this->address = address;
 	congestion_window.store(MTU);
 };
 
 Connected::Connected(int skt, sockaddr_in address, shared_ptr<MessageQueue> in_queue)
-        : out_queue(), in_queue(move(in_queue)), send_stream(1), stream(1) {
+        : rtt_calculator(), out_queue(), in_queue(move(in_queue)), send_stream(1), stream(1) {
 	this->skt = skt;
 	this->address = address;
 	congestion_window.store(MTU);
@@ -50,6 +50,9 @@ void Connected::sender() {
 			if (next_message.has_value())
 				message = next_message;
 		}
+
+		if (message->get_payload_length() > 0)
+			rtt_calculator.packet_sent(message->get_sequence_num());
 
 		auto bytes = message->to_bytes();
 
@@ -144,7 +147,7 @@ void Connected::process_incoming_payload(uint8_t *buffer, unsigned size, unsigne
 }
 
 void Connected::processor() {
-	unsigned timer = 100,
+	unsigned timer = rtt_calculator.get_timer_value(),
 			 cwd = congestion_window.load();
 
 	while (running.load()) {
@@ -154,12 +157,13 @@ void Connected::processor() {
 			recieve_window.store(m->get_recieve_window());
 
 			if (m->is_ack()) {
+				rtt_calculator.ack_arrives(m->get_ack_num());
 				unsigned removed = send_stream.remove_until(m->get_ack_num());
 
 				if (removed > 0) {
 					cwd += removed;
 					congestion_window.store(cwd);
-					timer = 100;
+					timer = rtt_calculator.get_timer_value();
 
 					generate_messages(take_bytes());
 				}
@@ -182,6 +186,7 @@ void Connected::processor() {
 				if (timer < 32000)
 					timer *= 2;
 
+				rtt_calculator.cancel_sample();
 				generate_messages({seq_num, buffer});
 			}
 		}

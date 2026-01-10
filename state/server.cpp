@@ -2,6 +2,7 @@
 #include "../sockets.h"
 #include "../messages/message.h"
 #include <thread>
+#include <iostream>
 
 using namespace std;
 
