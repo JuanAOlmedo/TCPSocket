@@ -1,58 +1,73 @@
 CXX      := g++
-CXXFLAGS := -std=c++23 -Wall -Wextra -Wpedantic -g -Iexternal
-TARGET   := app
+CXXFLAGS := -std=c++23 -Wall -Wextra -Wpedantic -g \
+            -Iinclude -Iexternal
 
-SRC := \
-	main.cpp \
-	sockets.cpp \
-	state/state.cpp \
-	state/client.cpp \
-	state/server.cpp \
-	state/connected.cpp \
-	state/initialized.cpp \
-	state/listening.cpp \
-	messages/message.cpp \
-	messages/message_queue.cpp \
-	messages/rtt_calculator.cpp \
-	messages/congestion_controller.cpp \
-	messages/data_stream.cpp
+# =========================
+# Core sources (librería)
+# =========================
+CORE_SRC := \
+	src/secure_socket.cpp \
+	src/congestion/congestion_controller.cpp \
+	src/congestion/rtt_calculator.cpp \
+	src/message/message.cpp \
+	src/message/message_queue.cpp \
+	src/stream/data_stream.cpp \
+	src/state/state.cpp \
+	src/state/client.cpp \
+	src/state/server.cpp \
+	src/state/connected.cpp \
+	src/state/initialized.cpp \
+	src/state/listening.cpp
 
-OBJ := $(SRC:.cpp=.o)
+CORE_OBJ := $(CORE_SRC:.cpp=.o)
 
-.PHONY: all clean
+# =========================
+# App
+# =========================
+APP_TARGET := secure_socket
+APP_SRC    := app/main.cpp
+APP_OBJ    := $(APP_SRC:.cpp=.o)
 
-all: $(TARGET)
-
-$(TARGET): $(OBJ)
-	$(CXX) $(CXXFLAGS) $^ -o $@
-
-%.o: %.cpp
-	$(CXX) $(CXXFLAGS) -c $< -o $@
-
-clean:
-	rm -f $(OBJ) $(TEST_OBJ) $(TARGET) $(TEST_TARGET)
-
-TEST_TARGET := test
-
+# =========================
+# Tests
+# =========================
+TEST_TARGET := secure_socket_tests
 TEST_SRC := \
 	external/catch2/catch_amalgamated.cpp \
+	tests/test_main.cpp \
 	tests/test_data_stream.cpp \
-	tests/test_secure_socket.cpp \
-	sockets.cpp \
-	messages/data_stream.cpp \
-	state/state.cpp \
-	state/client.cpp \
-	state/server.cpp \
-	state/connected.cpp \
-	state/initialized.cpp \
-	state/listening.cpp \
-	messages/message.cpp \
-	messages/message_queue.cpp \
-	messages/rtt_calculator.cpp \
-	messages/congestion_controller.cpp \
-	messages/data_stream.cpp
+	tests/test_secure_socket.cpp
 
 TEST_OBJ := $(TEST_SRC:.cpp=.o)
 
-tests: $(TEST_OBJ)
-	$(CXX) $(CXXFLAGS) $^ -o $(TEST_TARGET)
+# =========================
+# Targets
+# =========================
+.PHONY: all app tests clean
+
+all: $(APP_TARGET)
+
+$(APP_TARGET): $(CORE_OBJ) $(APP_OBJ)
+	$(CXX) $(CXXFLAGS) $^ -o $@
+
+tests: $(TEST_TARGET)
+
+$(TEST_TARGET): $(CORE_OBJ) $(TEST_OBJ)
+	$(CXX) $(CXXFLAGS) $^ -o $@
+
+# =========================
+# Compile rule
+# =========================
+%.o: %.cpp
+	$(CXX) $(CXXFLAGS) -c $< -o $@
+
+# =========================
+# Clean
+# =========================
+clean:
+	rm -f \
+		$(CORE_OBJ) \
+		$(APP_OBJ) \
+		$(TEST_OBJ) \
+		$(APP_TARGET) \
+		$(TEST_TARGET)

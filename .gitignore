@@ -1,0 +1,55 @@
+# =========================
+# Build artifacts
+# =========================
+*.o
+*.a
+*.so
+*.dll
+*.dylib
+*.exe
+
+# Ejecutables generados
+app
+test
+
+# =========================
+# Build directories
+# =========================
+build/
+cmake-build-*/
+out/
+
+# =========================
+# Debug / profiling
+# =========================
+*.dSYM/
+*.prof
+*.gprof
+*.gcda
+*.gcno
+*.gcov
+
+# =========================
+# Editor / IDE
+# =========================
+*.swp
+*.swo
+*~
+.DS_Store
+
+# =========================
+# OS generated
+# =========================
+Thumbs.db
+
+# =========================
+# External dependencies (si se regeneran)
+# =========================
+external/**/build/
+external/**/out/
+
+# =========================
+# Catch2 single header / amalgamated
+# (ignorá si lo versionás a propósito)
+# =========================
+# external/catch2/
