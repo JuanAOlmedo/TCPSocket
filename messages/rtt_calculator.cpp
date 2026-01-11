@@ -13,8 +13,6 @@ RTTCalculator::RTTCalculator() {
 }
 
 void RTTCalculator::packet_sent(unsigned seq_num) {
-	unique_lock lock(mtx);
-
 	if (!calculating) {
 		calculating = true;
 		sent_at = chrono::steady_clock::now();
@@ -23,8 +21,6 @@ void RTTCalculator::packet_sent(unsigned seq_num) {
 }
 
 void RTTCalculator::ack_arrives(unsigned ack_num) {
-	unique_lock lock(mtx);
-
 	if (calculating && seq_num < ack_num) {
 		calculating = false;
 
@@ -43,8 +39,6 @@ void RTTCalculator::ack_arrives(unsigned ack_num) {
 }
 
 unsigned RTTCalculator::get_timer_value() {
-	unique_lock lock(mtx);
-
 	if (initialized)
 		return rtt + 4 * dev_rtt;
 
@@ -52,6 +46,5 @@ unsigned RTTCalculator::get_timer_value() {
 }
 
 void RTTCalculator::cancel_sample() {
-	unique_lock lock(mtx);
 	calculating = false;
 }

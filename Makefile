@@ -14,6 +14,7 @@ SRC := \
 	messages/message.cpp \
 	messages/message_queue.cpp \
 	messages/rtt_calculator.cpp \
+	messages/congestion_controller.cpp \
 	messages/data_stream.cpp
 
 OBJ := $(SRC:.cpp=.o)
@@ -48,6 +49,7 @@ TEST_SRC := \
 	messages/message.cpp \
 	messages/message_queue.cpp \
 	messages/rtt_calculator.cpp \
+	messages/congestion_controller.cpp \
 	messages/data_stream.cpp
 
 TEST_OBJ := $(TEST_SRC:.cpp=.o)

@@ -69,8 +69,12 @@ Message::Message(uint8_t *payload, unsigned length) {
 	urgent = false;
 }
 
+Message::~Message() {
+	delete[] payload;
+}
+
 void Message::set_payload(uint8_t *payload, unsigned length) {
-	delete this->payload;
+	delete[] this->payload;
 
 	if (length > 0) {
 		this->payload = new uint8_t[length];

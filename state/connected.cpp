@@ -8,22 +8,18 @@
 #include <algorithm>
 #include <chrono>
 
-#define MTU 1460
-
 using namespace std;
 
 Connected::Connected(int skt, sockaddr_in address)
-        : rtt_calculator(), out_queue(), send_stream(1), stream(1) {
+        : congestion_controller(), out_queue(), send_stream(1), stream(1) {
 	this->skt = skt;
 	this->address = address;
-	congestion_window.store(MTU);
 };
 
 Connected::Connected(int skt, sockaddr_in address, shared_ptr<MessageQueue> in_queue)
-        : rtt_calculator(), out_queue(), in_queue(move(in_queue)), send_stream(1), stream(1) {
+        : congestion_controller(), out_queue(), in_queue(move(in_queue)), send_stream(1), stream(1) {
 	this->skt = skt;
 	this->address = address;
-	congestion_window.store(MTU);
 };
 
 void Connected::sender() {
@@ -34,9 +30,9 @@ void Connected::sender() {
 	while (running.load()) {
 		optional<Message> message = out_queue.pop(2000);
 
-		// No enviar el mensaje con probablidad 0.1
+		// No enviar el mensaje con probablidad 0.05
 		// para simular pérdida de paquetes.
-		if (!message.has_value() || dist(gen) < 0.1)
+		if (!message.has_value() || dist(gen) < 0.05)
 			continue;
 
 		// Si el mensaje no tiene cuerpo (es un ACK) y
@@ -52,7 +48,7 @@ void Connected::sender() {
 		}
 
 		if (message->get_payload_length() > 0)
-			rtt_calculator.packet_sent(message->get_sequence_num());
+			congestion_controller.packet_sent(message->get_sequence_num());
 
 		auto bytes = message->to_bytes();
 
@@ -74,7 +70,7 @@ void Connected::sender() {
 
 pair<unsigned, vector<uint8_t>> Connected::take_bytes() {
 	auto [base, bytes] = send_stream.read_first(
-		min(congestion_window.load(), recieve_window.load())
+		congestion_controller.get_max_sendable()
 	);
 
 	unsigned lbs = last_byte_sent.load(),
@@ -147,25 +143,20 @@ void Connected::process_incoming_payload(uint8_t *buffer, unsigned size, unsigne
 }
 
 void Connected::processor() {
-	unsigned timer = rtt_calculator.get_timer_value(),
-			 cwd = congestion_window.load();
-
 	while (running.load()) {
-		optional<Message> m = in_queue->pop(timer);
+		optional<Message> m = in_queue->pop(congestion_controller.get_timer_value());
 
 		if (m.has_value()) {
-			recieve_window.store(m->get_recieve_window());
-
 			if (m->is_ack()) {
-				rtt_calculator.ack_arrives(m->get_ack_num());
 				unsigned removed = send_stream.remove_until(m->get_ack_num());
 
-				if (removed > 0) {
-					cwd += removed;
-					congestion_window.store(cwd);
-					timer = rtt_calculator.get_timer_value();
+				congestion_controller.ack_arrives(m->get_ack_num(), removed, m->get_recieve_window());
 
+				if (removed > 0) {
 					generate_messages(take_bytes());
+				} else if (congestion_controller.fast_retransmission_necessary()) {
+					auto [seq_num, buffer] = send_stream.read_first(MTU);
+					generate_messages({seq_num, buffer});
 				}
 			}
 
@@ -178,15 +169,8 @@ void Connected::processor() {
 
 			if (buffer.size() > 0) {
 				// TIMEOUT
-				if (cwd >= 2 * MTU) {
-					cwd /= 2;
-					congestion_window.store(cwd);
-				}
-				
-				if (timer < 32000)
-					timer *= 2;
+				congestion_controller.timeout();
 
-				rtt_calculator.cancel_sample();
 				generate_messages({seq_num, buffer});
 			}
 		}

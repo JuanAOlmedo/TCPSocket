@@ -36,6 +36,7 @@ public:
 
 	Message(uint8_t *payload, unsigned length, bool is_ack, bool is_syn, bool is_fin, uint32_t seq_num, uint32_t ack_num, uint16_t recieve_window);
 	Message(uint8_t *payload, unsigned length);
+	~Message();
 
 	void set_payload(uint8_t *payload, unsigned length);
 	void set_sequence_num(uint32_t num);

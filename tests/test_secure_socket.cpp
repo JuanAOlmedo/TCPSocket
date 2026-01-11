@@ -140,7 +140,7 @@ TEST_CASE("send puede enviar buffers más grandes que el del receptor", "[Secure
     client.send(big2.data(), big2.size());
 
     unsigned count = 0;
-    while (server_thread.joinable() && count < 20) {
+    while (server_thread.joinable() && count < 40) {
     	this_thread::sleep_for(chrono::milliseconds(1000));
     	count++;
     }

@@ -13,7 +13,7 @@
 #include <tuple>
 #include "../messages/data_stream.h"
 #include "../messages/message_queue.h"
-#include "../messages/rtt_calculator.h"
+#include "../messages/congestion_controller.h"
 
 #define MAX_PKT 65536
 
@@ -48,13 +48,13 @@ private:
 	void generate_messages(pair<unsigned, vector<uint8_t>> data);
 	pair<unsigned, vector<uint8_t>> take_bytes();
 	void process_incoming_payload(uint8_t *buffer, unsigned size, unsigned seq_num);
-	RTTCalculator rtt_calculator;
+	CongestionController congestion_controller;
 protected:
 	MessageQueue out_queue;
 	shared_ptr<MessageQueue> in_queue;
 	DataStream send_stream, stream;
 	thread sender_thread, processor_thread;
-	atomic<unsigned> congestion_window{0}, last_byte_sent{1}, recieve_window{0};
+	atomic<unsigned> last_byte_sent{1};
 	atomic<bool> running{true};
 
 	void sender();
