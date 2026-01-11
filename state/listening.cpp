@@ -67,12 +67,10 @@ unique_ptr<SecureSocket>Listening::accept() {
 	addr.sin_port = get<1>(request);
 	
 	Message m = Message::create_synack(get<2>(request) + 1);
-	auto bytes = m.to_bytes();
+	auto bytes = std::move(m).to_bytes();
 	cout << "Enviando SYN ACK a " << ntohs(addr.sin_port) << endl;
-	if (sendto(skt, (void *) bytes.first, bytes.second, 0, reinterpret_cast<const sockaddr *>(&addr), sizeof(sockaddr_in)) < 0)
+	if (sendto(skt, (void *) bytes.data(), bytes.size(), 0, reinterpret_cast<const sockaddr *>(&addr), sizeof(sockaddr_in)) < 0)
 		perror("send");
-
-	delete bytes.first;
 
 	cout << "SYN ACK enviado" << endl;
 

@@ -1,6 +1,7 @@
 #include "./message.h"
 #include <memory.h>
 #include <iostream>
+#include <cstring>
 #include "./data_stream.h"
 
 using namespace std;
@@ -16,27 +17,43 @@ Message Message::create_synack(uint32_t ack_num) {
 }
 
 Message Message::from_bytes(uint8_t *data, unsigned length) {
-	if (length < sizeof(header))
-		throw runtime_error("Mensaje mal formado");
-	header *hdr = reinterpret_cast<header *>(data);
-	uint8_t *payload = data + sizeof(header);
+	if (length < HEADER_SIZE)
+		throw std::runtime_error("Mensaje mal formado");
 
-	Message message(
+	auto read32 = [&](unsigned offset) {
+		uint32_t v;
+		std::memcpy(&v, data + offset, sizeof(v));
+		return ntohl(v);
+	};
+
+	auto read16 = [&](unsigned offset) {
+		uint16_t v;
+		std::memcpy(&v, data + offset, sizeof(v));
+		return ntohs(v);
+	};
+
+	uint32_t sequence_num = read32(0);
+	uint32_t ack_num = read32(4);
+	uint16_t recieve_window = read16(8);
+	uint16_t flags = read16(10);
+
+	const uint8_t* payload = data + HEADER_SIZE;
+	unsigned payload_len = length - HEADER_SIZE;
+
+	return Message(
 		payload,
-		length - sizeof(header),
-		(hdr->flags & ACK) != 0,
-		(hdr->flags & SYN) != 0,
-		(hdr->flags & FIN) != 0,
-		ntohl(hdr->sequence_num),
-		ntohl(hdr->ack_num),
-		ntohs(hdr->recieve_window)
+		payload_len,
+		(flags & ACK) != 0,
+		(flags & SYN) != 0,
+		(flags & FIN) != 0,
+		sequence_num,
+		ack_num,
+		recieve_window
 	);
-
-	return message;
 }
 
-Message::Message(uint8_t *payload, unsigned length, bool is_ack, bool is_syn, bool is_fin, uint32_t seq_num, uint32_t ack_num, uint16_t recieve_window)
-	: payload_length(length),
+Message::Message(const uint8_t *payload, unsigned length, bool is_ack, bool is_syn, bool is_fin, uint32_t seq_num, uint32_t ack_num, uint16_t recieve_window)
+	: payload(payload, payload + length),
       ack(is_ack),
       syn(is_syn),
       fin(is_fin),
@@ -44,15 +61,10 @@ Message::Message(uint8_t *payload, unsigned length, bool is_ack, bool is_syn, bo
       ack_num(ack_num),
       recieve_window(recieve_window),
       urgent(false) {
-	if (length > 0) {
-		this->payload = new uint8_t[length];
-		memcpy(this->payload, payload, length);
-	} else
-		this->payload = NULL;
 }
 
-Message::Message(uint8_t *payload, unsigned length)
-	: payload_length(length),
+Message::Message(const uint8_t *payload, unsigned length)
+	: payload({payload, payload + length}),
       ack(false),
       syn(false),
       fin(false),
@@ -60,98 +72,10 @@ Message::Message(uint8_t *payload, unsigned length)
       ack_num(0),
       recieve_window(0),
       urgent(false) {
-	if (length > 0) {
-		this->payload = new uint8_t[length];
-		memcpy(this->payload, payload, length);
-	} else
-		this->payload = nullptr;
 }
 
-Message::Message(const Message& other)
-    : payload_length(other.payload_length),
-      ack(other.ack),
-      syn(other.syn),
-      fin(other.fin),
-      sequence_num(other.sequence_num),
-      ack_num(other.ack_num),
-      recieve_window(other.recieve_window),
-      urgent(other.urgent) {
-    if (other.payload) {
-        payload = new uint8_t[payload_length];
-        memcpy(payload, other.payload, payload_length);
-    } else
-        payload = nullptr;
-}
-
-Message& Message::operator=(const Message& other) {
-    if (this == &other) return *this;
-
-    delete[] payload;
-
-    payload_length = other.payload_length;
-	ack = other.ack;
-	syn = other.syn;
-	fin = other.fin;
-	sequence_num = other.sequence_num;
-	ack_num = other.ack_num;
-	recieve_window = other.recieve_window;
-	urgent = other.urgent;
-    if (other.payload) {
-        payload = new uint8_t[payload_length];
-        memcpy(payload, other.payload, payload_length);
-    } else
-        payload = nullptr;
-
-    return *this;
-}
-
-Message::Message(Message&& other) noexcept
-    : payload(other.payload),
-      payload_length(other.payload_length),
-      ack(other.ack),
-      syn(other.syn),
-      fin(other.fin),
-      sequence_num(other.sequence_num),
-      ack_num(other.ack_num),
-      recieve_window(other.recieve_window),
-      urgent(other.urgent) {
-    other.payload = nullptr;
-    other.payload_length = 0;
-}
-
-Message& Message::operator=(Message&& other) noexcept {
-	if (this == &other) return *this;
-
-    delete[] payload;
-    payload = other.payload;
-    payload_length = other.payload_length;
-	ack = other.ack;
-	syn = other.syn;
-	fin = other.fin;
-	sequence_num = other.sequence_num;
-	ack_num = other.ack_num;
-	recieve_window = other.recieve_window;
-	urgent = other.urgent;
-
-    other.payload = nullptr;
-    other.payload_length = 0;
-    return *this;
-}
-
-Message::~Message() {
-	delete[] payload;
-}
-
-void Message::set_payload(uint8_t *payload, unsigned length) {
-	delete[] this->payload;
-
-	if (length > 0) {
-		this->payload = new uint8_t[length];
-		memcpy(this->payload, payload, length);
-	} else
-		this->payload = nullptr;
-
-	this->payload_length = length;
+void Message::set_payload(const uint8_t *payload, unsigned length) {
+	this->payload = {payload, payload + length};
 }
 
 void Message::set_sequence_num(uint32_t num) {
@@ -211,25 +135,35 @@ uint16_t Message::get_recieve_window() {
 	return this->recieve_window;
 }
 
-pair<uint8_t *, unsigned> Message::get_payload() {
-	return pair(payload, payload_length);
-}
-
 unsigned Message::get_payload_length() {
-	return payload_length;
+	return payload.size();
 }
 
-pair<uint8_t *, unsigned> Message::to_bytes() {
-	uint8_t *bytes = new uint8_t[sizeof(header) + payload_length];
-	header *hdr = reinterpret_cast<header *>(bytes);
-	hdr->flags = ack | (syn << 1) | (fin << 2);
-	hdr->sequence_num = htonl(sequence_num);
-	hdr->ack_num = htonl(ack_num);
-	hdr->recieve_window = htons(recieve_window);
-	
-	if (payload_length > 0)
-		memcpy(bytes + sizeof(header), payload, payload_length);
+vector<uint8_t> Message::get_payload() && {
+	return move(payload);
+}
 
-	return pair(bytes, sizeof(header) + payload_length);
+vector<uint8_t> Message::to_bytes() && {
+    vector<uint8_t> bytes;
+    bytes.reserve(HEADER_SIZE + payload.size());
 
+    auto push32 = [&](uint32_t v) {
+        v = htonl(v);
+        uint8_t* p = reinterpret_cast<uint8_t*>(&v);
+        bytes.insert(bytes.end(), p, p + 4);
+    };
+
+    auto push16 = [&](uint16_t v) {
+        v = htons(v);
+        uint8_t* p = reinterpret_cast<uint8_t*>(&v);
+        bytes.insert(bytes.end(), p, p + 2);
+    };
+
+    push32(sequence_num);
+    push32(ack_num);
+    push16(recieve_window);
+    push16(ack | (syn << 1) | (fin << 2));
+
+    bytes.insert(bytes.end(), payload.begin(), payload.end());
+    return bytes;
 }

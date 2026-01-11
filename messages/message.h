@@ -9,6 +9,8 @@
 #define SYN 0x2
 #define FIN 0x4
 
+#define HEADER_SIZE 12
+
 struct header {
 	uint32_t sequence_num;
 	uint32_t ack_num;
@@ -20,8 +22,7 @@ using namespace std;
 
 class Message {
 private:
-	uint8_t *payload;
-	unsigned payload_length;
+	vector<uint8_t> payload;
 	bool ack;
 	bool syn;
 	bool fin;
@@ -34,15 +35,10 @@ public:
 	static Message create_syn(uint32_t seq_num);
 	static Message from_bytes(uint8_t *data, unsigned length);
 
-	Message(uint8_t *payload, unsigned length, bool is_ack, bool is_syn, bool is_fin, uint32_t seq_num, uint32_t ack_num, uint16_t recieve_window);
-	Message(uint8_t *payload, unsigned length);
-	Message(const Message& other);
-	Message& operator=(const Message& other);
-	Message(Message&& other) noexcept;
-	Message& operator=(Message&& other) noexcept;
-	~Message();
+	Message(const uint8_t *payload, unsigned length, bool is_ack, bool is_syn, bool is_fin, uint32_t seq_num, uint32_t ack_num, uint16_t recieve_window);
+	Message(const uint8_t *payload, unsigned length);
 
-	void set_payload(uint8_t *payload, unsigned length);
+	void set_payload(const uint8_t *payload, unsigned length);
 	void set_sequence_num(uint32_t num);
 	void set_ack_num(uint32_t num);
 	void set_recieve_window(uint16_t num);
@@ -58,7 +54,8 @@ public:
 	uint32_t get_ack_num();
 	uint32_t get_sequence_num();
 	uint16_t get_recieve_window();
-	pair<uint8_t *, unsigned> get_payload();
 	unsigned get_payload_length();
-	pair<uint8_t *, unsigned> to_bytes();
+
+	vector<uint8_t> get_payload() &&;
+	vector<uint8_t> to_bytes() &&;
 };

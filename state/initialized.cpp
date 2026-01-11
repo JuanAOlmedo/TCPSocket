@@ -24,11 +24,9 @@ unique_ptr<State> Initialized::listen() {
 unique_ptr<State> Initialized::connect(const sockaddr_in addr) {
 	// Enviar SYN
 	Message m = Message::create_syn(0);
-	auto bytes = m.to_bytes();
-	if (sendto(skt, (void *) bytes.first, bytes.second, 0, reinterpret_cast<const sockaddr *>(&addr), sizeof(sockaddr_in)) < 0)
+	auto bytes = std::move(m).to_bytes();
+	if (sendto(skt, (void *) bytes.data(), bytes.size(), 0, reinterpret_cast<const sockaddr *>(&addr), sizeof(sockaddr_in)) < 0)
 		perror("send");
-
-	delete bytes.first;
 
 	uint8_t buffer[1024];
 	sockaddr addr2{};

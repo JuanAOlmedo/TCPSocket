@@ -50,12 +50,12 @@ void Connected::sender() {
 		if (message->get_payload_length() > 0)
 			congestion_controller.packet_sent(message->get_sequence_num());
 
-		auto bytes = message->to_bytes();
+		auto bytes = move(*message).to_bytes();
 
 		int res = sendto(
 			skt,
-			reinterpret_cast<void *>(bytes.first), // Datos
-			bytes.second, // Tamaño de datos
+			reinterpret_cast<void *>(bytes.data()), // Datos
+			bytes.size(), // Tamaño de datos
 			0,
 			reinterpret_cast<const sockaddr *>(&address), // Dirección
 			sizeof(sockaddr_in)
@@ -63,8 +63,6 @@ void Connected::sender() {
 		
 		if (res < 0)
 			perror("send");
-
-		delete bytes.first;
 	}
 }
 
@@ -117,21 +115,21 @@ void Connected::generate_messages(pair<unsigned, vector<uint8_t>> data) {
 	}
 }
 
-void Connected::process_incoming_payload(uint8_t *buffer, unsigned size, unsigned seq_num) {
+void Connected::process_incoming_payload(vector<uint8_t> bytes, unsigned seq_num) {
 	Message response(NULL, 0);
 
 	unsigned expected_seq_num = stream.get_expected_seq_num();
-	if (seq_num + size <= expected_seq_num) {
+	if (seq_num + bytes.size() <= expected_seq_num) {
 		// Si el paquete ya llegó antes, enviar el ACK inmediatamente
 		response.set_urgent();
 	} else {
-		stream.write(seq_num, {buffer, buffer + size});
+		stream.write(seq_num, bytes);
 
 		// Si el paquete llena un agujero en el stream (el expected_seq_num
 		// creció más de lo que debería solo con el paquete), enviar el ACK
 		// inmediatamente
 		expected_seq_num = stream.get_expected_seq_num();
-		if (seq_num + size < expected_seq_num)
+		if (seq_num + bytes.size() < expected_seq_num)
 			response.set_urgent();
 	}
 
@@ -169,10 +167,8 @@ void Connected::processor() {
 				}
 			}
 
-			if (m->get_payload_length() > 0) {
-				auto [buffer, size] = m->get_payload();
-				process_incoming_payload(buffer, size, m->get_sequence_num());
-			}
+			if (m->get_payload_length() > 0)
+				process_incoming_payload(move(*m).get_payload(), m->get_sequence_num());
 		} else {
 			// El tiempo terminó sin que llegaran mensajes
 			auto [seq_num, buffer] = send_stream.read_first(MTU);
