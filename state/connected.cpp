@@ -32,14 +32,16 @@ void Connected::sender() {
 
 		// No enviar el mensaje con probablidad 0.05
 		// para simular pérdida de paquetes.
-		if (!message.has_value() || dist(gen) < 0.05)
+		if (!message.has_value() || dist(gen) < 0.0)
 			continue;
 
 		// Si el mensaje no tiene cuerpo (es un ACK) y
 		// hay mensajes para mandar o ya se envió un ACK hace menos de 500ms, no enviarlo.
 		if (message->get_payload_length() == 0 && !message->is_urgent()) {
-			// Esperar hasta 250 milisegundos para enviar el ACK
-			optional<Message> next_message = out_queue.pop(250);
+			// Esperar hasta 100 milisegundos para enviar el ACK
+			optional<Message> next_message = out_queue.pop(
+				min(congestion_controller.get_rtt(), (unsigned) 100)
+			);
 
 			// Si hay otro ACK para enviar, enviar solo ese como ACK
 			// cumulativo para los dos
@@ -115,7 +117,7 @@ void Connected::generate_messages(pair<unsigned, vector<uint8_t>> data) {
 	}
 }
 
-void Connected::process_incoming_payload(vector<uint8_t> bytes, unsigned seq_num) {
+void Connected::process_incoming_payload(const vector<uint8_t> &bytes, unsigned seq_num) {
 	Message response(NULL, 0);
 
 	unsigned expected_seq_num = stream.get_expected_seq_num();
@@ -195,7 +197,7 @@ void Connected::send(const void *buffer, size_t size) {
 
 vector<uint8_t> Connected::recieve() {
 	stream.wait_for_data();
-	auto v = stream.read_first(100000);
+	auto v = stream.read_first(BUFF_SIZE);
 
 	if (v.second.size() > 0)
 		stream.remove_first(v.second.size());

@@ -35,7 +35,7 @@ void CongestionController::ack_arrives(unsigned ack_num, unsigned removed, uint1
 		last_ack_recieved = ack_num;
 		times_recieved = 1;
 	} else if (last_ack_recieved == ack_num) {
-		times_recieved += 1;
+		times_recieved++;
 	}
 }
 
@@ -43,6 +43,12 @@ unsigned CongestionController::get_timer_value() {
 	unique_lock lock(mtx);
 
 	return rtt_calculator.get_timer_value() * timer_factor;
+}
+
+unsigned CongestionController::get_rtt() {
+	unique_lock lock(mtx);
+
+	return rtt_calculator.get_rtt();
 }
 
 void CongestionController::timeout() {
@@ -62,7 +68,12 @@ void CongestionController::timeout() {
 bool CongestionController::fast_retransmission_necessary() {
 	unique_lock lock(mtx);
 
-	return times_recieved > 3;
+	if (times_recieved > 3) {
+		times_recieved = 0;
+		return true;
+	}
+
+	return false;
 }
 
 unsigned CongestionController::get_max_sendable() {

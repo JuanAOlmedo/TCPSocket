@@ -14,6 +14,7 @@ public:
 	RTTCalculator();
 	void cancel_sample();
 	unsigned get_timer_value();
+	unsigned get_rtt();
 	void ack_arrives(uint32_t ack_num);
 	void packet_sent(uint32_t seq_num);
 };

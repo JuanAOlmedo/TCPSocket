@@ -47,7 +47,7 @@ class Connected: public State {
 private:
 	void generate_messages(pair<unsigned, vector<uint8_t>> data);
 	pair<unsigned, vector<uint8_t>> take_bytes();
-	void process_incoming_payload(vector<uint8_t> bytes, unsigned seq_num);
+	void process_incoming_payload(const vector<uint8_t> &bytes, unsigned seq_num);
 	CongestionController congestion_controller;
 protected:
 	MessageQueue out_queue;

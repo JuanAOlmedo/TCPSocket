@@ -1,6 +1,9 @@
 #include "./rtt_calculator.h"
 #include <cmath>
 #include <iostream>
+#include <algorithm>
+
+#define MIN_RTT 10
 
 using namespace std;
 
@@ -27,6 +30,8 @@ void RTTCalculator::ack_arrives(unsigned ack_num) {
 		auto now = chrono::steady_clock::now();
 		auto sample_rtt = chrono::duration_cast<std::chrono::milliseconds>(now - sent_at).count();
 
+		sample_rtt = std::max(sample_rtt, (long long) MIN_RTT);
+
 		if (initialized) {
 			dev_rtt = 0.875 * rtt + 0.125 * std::abs(static_cast<float>(sample_rtt) - static_cast<float>(rtt));
 			rtt = 0.75 * rtt + 0.25 * static_cast<float>(sample_rtt);
@@ -43,6 +48,13 @@ unsigned RTTCalculator::get_timer_value() {
 		return rtt + 4 * dev_rtt;
 
 	return 1000;
+}
+
+unsigned RTTCalculator::get_rtt() {
+	if (initialized)
+		return rtt;
+
+	return 500;
 }
 
 void RTTCalculator::cancel_sample() {

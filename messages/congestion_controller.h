@@ -23,5 +23,6 @@ public:
 	void timeout();
 	unsigned get_max_sendable();
 	unsigned get_timer_value();
+	unsigned get_rtt();
 	bool fast_retransmission_necessary();
 };
