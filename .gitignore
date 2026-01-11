@@ -9,8 +9,8 @@
 *.exe
 
 # Ejecutables generados
-app
-test
+secure_socket
+secure_socket_tests
 
 # =========================
 # Build directories
