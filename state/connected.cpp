@@ -85,7 +85,8 @@ pair<unsigned, vector<uint8_t>> Connected::take_bytes() {
 void Connected::generate_messages(pair<unsigned, vector<uint8_t>> data) {
 	auto [seq_num, bytes] = data;
 
-	if (bytes.size() > 0) { 
+	if (bytes.size() > 0) {
+		// Partir el Buffer en segmentos de tamaño hasta MTU
 		unsigned messages_required = bytes.size() / MTU,
 		         expected_seq_num = stream.get_expected_seq_num(),
 		         base = send_stream.get_base(),
@@ -107,7 +108,7 @@ void Connected::generate_messages(pair<unsigned, vector<uint8_t>> data) {
 					expected_seq_num,
 					local_recieve_window
 				);
-				out_queue.push(response);
+				out_queue.push(move(response));
 			}
 		}
 
@@ -139,13 +140,17 @@ void Connected::process_incoming_payload(uint8_t *buffer, unsigned size, unsigne
 	response.set_ack_num(expected_seq_num);
 	response.set_sequence_num(base);
 	response.set_recieve_window(BUFF_SIZE - (expected_seq_num - base));
-	out_queue.push(response);
+
+	out_queue.push(move(response));
 }
 
 void Connected::processor() {
 	while (running.load()) {
+		// Esperar que llegue un segmento hasta un máximo de tiempo determinado
+		// por el timer
 		optional<Message> m = in_queue->pop(congestion_controller.get_timer_value());
 
+		// Si en ese tiempo llegó un mensaje
 		if (m.has_value()) {
 			if (m->is_ack()) {
 				unsigned removed = send_stream.remove_until(m->get_ack_num());
@@ -153,10 +158,14 @@ void Connected::processor() {
 				congestion_controller.ack_arrives(m->get_ack_num(), removed, m->get_recieve_window());
 
 				if (removed > 0) {
+					// Si el ACK es nuevo (generó que se eliminen bytes del
+					// stream de envío), enviar más datos según lo que se permita
 					generate_messages(take_bytes());
 				} else if (congestion_controller.fast_retransmission_necessary()) {
-					auto [seq_num, buffer] = send_stream.read_first(MTU);
-					generate_messages({seq_num, buffer});
+					cout << "D";
+					// Si es necesaria una retransmisión rápida, enviar un segmento
+					// con MTU bytes
+					generate_messages(send_stream.read_first(MTU));
 				}
 			}
 
@@ -165,10 +174,12 @@ void Connected::processor() {
 				process_incoming_payload(buffer, size, m->get_sequence_num());
 			}
 		} else {
+			// El tiempo terminó sin que llegaran mensajes
 			auto [seq_num, buffer] = send_stream.read_first(MTU);
 
 			if (buffer.size() > 0) {
-				// TIMEOUT
+				// Si había datos para enviar, ocurrió un TIMEOUT
+				// Notificar al controlador de congestión y enviar el primer segmento
 				congestion_controller.timeout();
 
 				generate_messages({seq_num, buffer});

@@ -17,20 +17,20 @@ Message MessageQueue::pop() {
 optional<Message> MessageQueue::pop(unsigned time) {
 	chrono::milliseconds ms{time};
 
-	if (messages.try_acquire_for(ms)) {
-		lock_guard lock(mtx);
-		Message res = msgq.front();
-		msgq.pop();
+	if (!messages.try_acquire_for(ms))
+		return nullopt;
 
-		return res;
-	}
+	lock_guard lock(mtx);
 
-	return nullopt;
+	Message res = std::move(msgq.front());
+	msgq.pop();
+
+	return res;
 }
 
 void MessageQueue::push(Message message) {
 	lock_guard lock(mtx);
-	msgq.push(message);
+	msgq.push(move(message));
 	messages.release();
 }
 

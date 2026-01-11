@@ -17,6 +17,7 @@ void Initialized::bind(const sockaddr_in addr) {
 unique_ptr<State> Initialized::listen() {
 	auto socket = make_unique<Listening>(skt);
 	socket->start();
+
 	return socket;
 }
 
@@ -34,7 +35,6 @@ unique_ptr<State> Initialized::connect(const sockaddr_in addr) {
 	socklen_t length = sizeof(sockaddr);
 
 	// Esperar SYN ACK
-	cout << "Recibiendo SYN ACK..." << endl;
 	size_t recvd = recvfrom(skt, buffer, MAX_PKT, 0, &addr2, &length);
 
 	sockaddr_in addr_in = *reinterpret_cast<sockaddr_in *>(&addr2);
@@ -47,9 +47,9 @@ unique_ptr<State> Initialized::connect(const sockaddr_in addr) {
 		 && response.get_ack_num() == 1
 		 && addr_in.sin_port == addr.sin_port // Tiene que ser del receptor
 		 && addr_in.sin_addr.s_addr == addr.sin_addr.s_addr) {
-		cout << "Conectado" << endl;
 		auto client = make_unique<Client>(skt, addr);
 		client->start();
+
 		return client;
 	}
 

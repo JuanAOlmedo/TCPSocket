@@ -36,7 +36,7 @@ void Listening::reciever() {
 		auto value = connections.find(key);
 
 		if (value != connections.end()) {
-			value->second->push(m);
+			value->second->push(move(m));
 		} else if (m.is_syn() && recvd == sizeof(header)) {
 			tuple<uint32_t, unsigned short, unsigned> t(addr_in.sin_addr.s_addr, addr_in.sin_port, m.get_sequence_num());
 			

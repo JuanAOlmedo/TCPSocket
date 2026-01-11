@@ -8,12 +8,26 @@ using namespace std;
 Client::Client(int skt, sockaddr_in address)
 	: Connected(skt, address) {
 	this->in_queue = make_shared<MessageQueue>();
+
 }
 
 void Client::start() {
     sender_thread = std::thread(&Client::sender, this);
     processor_thread = std::thread(&Client::processor, this);
     reciever_thread = std::thread(&Client::reciever, this);
+
+	// Cuando se crea el cliente, enviar un ACK
+    Message ack(NULL, 0);
+
+	unsigned base = send_stream.get_base(),
+			 expected_seq_num = stream.get_expected_seq_num();
+
+	ack.set_ack_num(expected_seq_num);
+	ack.set_sequence_num(base);
+	ack.set_recieve_window(BUFF_SIZE - (expected_seq_num - base));
+	ack.set_urgent();
+
+	out_queue.push(move(ack));
 }
 
 void Client::reciever() {

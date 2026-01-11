@@ -35,38 +35,107 @@ Message Message::from_bytes(uint8_t *data, unsigned length) {
 	return message;
 }
 
-Message::Message(uint8_t *payload, unsigned length, bool is_ack, bool is_syn, bool is_fin, uint32_t seq_num, uint32_t ack_num, uint16_t recieve_window) {
+Message::Message(uint8_t *payload, unsigned length, bool is_ack, bool is_syn, bool is_fin, uint32_t seq_num, uint32_t ack_num, uint16_t recieve_window)
+	: payload_length(length),
+      ack(is_ack),
+      syn(is_syn),
+      fin(is_fin),
+      sequence_num(seq_num),
+      ack_num(ack_num),
+      recieve_window(recieve_window),
+      urgent(false) {
 	if (length > 0) {
 		this->payload = new uint8_t[length];
 		memcpy(this->payload, payload, length);
 	} else
 		this->payload = NULL;
-
-	this->payload_length = length;
-	this->ack = is_ack;
-	this->syn = is_syn;
-	this->fin = is_fin;
-	this->sequence_num = seq_num;
-	this->ack_num = ack_num;
-	this->recieve_window = recieve_window;
-	urgent = false;
 }
 
-Message::Message(uint8_t *payload, unsigned length) {
+Message::Message(uint8_t *payload, unsigned length)
+	: payload_length(length),
+      ack(false),
+      syn(false),
+      fin(false),
+      sequence_num(0),
+      ack_num(0),
+      recieve_window(0),
+      urgent(false) {
 	if (length > 0) {
 		this->payload = new uint8_t[length];
 		memcpy(this->payload, payload, length);
 	} else
-		this->payload = NULL;
-		
-	this->payload_length = length;
-	this->ack = false;
-	this->syn = false;
-	this->fin = false;
-	this->sequence_num = 0;
-	this->ack_num = 0;
-	this->recieve_window = 0;
-	urgent = false;
+		this->payload = nullptr;
+}
+
+Message::Message(const Message& other)
+    : payload_length(other.payload_length),
+      ack(other.ack),
+      syn(other.syn),
+      fin(other.fin),
+      sequence_num(other.sequence_num),
+      ack_num(other.ack_num),
+      recieve_window(other.recieve_window),
+      urgent(other.urgent) {
+    if (other.payload) {
+        payload = new uint8_t[payload_length];
+        memcpy(payload, other.payload, payload_length);
+    } else
+        payload = nullptr;
+}
+
+Message& Message::operator=(const Message& other) {
+    if (this == &other) return *this;
+
+    delete[] payload;
+
+    payload_length = other.payload_length;
+	ack = other.ack;
+	syn = other.syn;
+	fin = other.fin;
+	sequence_num = other.sequence_num;
+	ack_num = other.ack_num;
+	recieve_window = other.recieve_window;
+	urgent = other.urgent;
+    if (other.payload) {
+        payload = new uint8_t[payload_length];
+        memcpy(payload, other.payload, payload_length);
+    } else
+        payload = nullptr;
+
+    return *this;
+}
+
+Message::Message(Message&& other) noexcept
+    : payload(other.payload),
+      payload_length(other.payload_length),
+      ack(other.ack),
+      syn(other.syn),
+      fin(other.fin),
+      sequence_num(other.sequence_num),
+      ack_num(other.ack_num),
+      recieve_window(other.recieve_window),
+      urgent(other.urgent) {
+    other.payload = nullptr;
+    other.payload_length = 0;
+}
+
+Message& Message::operator=(Message&& other) noexcept {
+	if (this == &other) return *this;
+
+    delete[] payload;
+    payload = other.payload;
+    payload_length = other.payload_length;
+	ack = other.ack;
+	syn = other.syn;
+	fin = other.fin;
+	sequence_num = other.sequence_num;
+	ack_num = other.ack_num;
+	recieve_window = other.recieve_window;
+	urgent = other.urgent;
+
+    other.payload = nullptr;
+    other.payload_length = 0;
+    return *this;
 }
 
 Message::~Message() {
@@ -80,7 +149,7 @@ void Message::set_payload(uint8_t *payload, unsigned length) {
 		this->payload = new uint8_t[length];
 		memcpy(this->payload, payload, length);
 	} else
-		this->payload = NULL;
+		this->payload = nullptr;
 
 	this->payload_length = length;
 }

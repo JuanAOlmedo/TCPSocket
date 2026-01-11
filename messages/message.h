@@ -20,15 +20,15 @@ using namespace std;
 
 class Message {
 private:
-	uint32_t sequence_num;
-	uint32_t ack_num;
-	uint16_t recieve_window;
+	uint8_t *payload;
+	unsigned payload_length;
 	bool ack;
 	bool syn;
 	bool fin;
+	uint32_t sequence_num;
+	uint32_t ack_num;
+	uint16_t recieve_window;
 	bool urgent;
-	uint8_t *payload;
-	unsigned payload_length;
 public:
 	static Message create_synack(uint32_t ack_num);
 	static Message create_syn(uint32_t seq_num);
@@ -36,6 +36,10 @@ public:
 
 	Message(uint8_t *payload, unsigned length, bool is_ack, bool is_syn, bool is_fin, uint32_t seq_num, uint32_t ack_num, uint16_t recieve_window);
 	Message(uint8_t *payload, unsigned length);
+	Message(const Message& other);
+	Message& operator=(const Message& other);
+	Message(Message&& other) noexcept;
+	Message& operator=(Message&& other) noexcept;
 	~Message();
 
 	void set_payload(uint8_t *payload, unsigned length);

@@ -10,9 +10,9 @@ CongestionController::CongestionController()
 	: rtt_calculator() {
 	last_ack_recieved = 0;
 	times_recieved = 0;
-	congestion_window = BUFF_SIZE;
+	congestion_window = MTU;
 	recieve_window = MTU;
-	timer_factor = 0;
+	timer_factor = 1;
 }
 
 void CongestionController::packet_sent(unsigned seq_num) {
@@ -61,7 +61,7 @@ void CongestionController::timeout() {
 
 bool CongestionController::fast_retransmission_necessary() {
 	unique_lock lock(mtx);
-	
+
 	return times_recieved > 3;
 }
 
