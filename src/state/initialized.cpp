@@ -1,7 +1,8 @@
-#include "./state.h"
-#include "../sockets.h"
-#include "../messages/message.h"
-#include "../messages/message_queue.h"
+#include "secure_socket/state/client.h"
+#include "secure_socket/state/listening.h"
+#include "secure_socket/state/initialized.h"
+#include "secure_socket/message/message.h"
+#include "secure_socket/message/message_queue.h"
 #include <thread>
 
 using namespace std;
@@ -25,7 +26,7 @@ unique_ptr<State> Initialized::connect(const sockaddr_in addr) {
 	// Enviar SYN
 	Message m = Message::create_syn(0);
 	auto bytes = std::move(m).to_bytes();
-	if (sendto(skt, (void *) bytes.data(), bytes.size(), 0, reinterpret_cast<const sockaddr *>(&addr), sizeof(sockaddr_in)) < 0)
+	if (sendto(skt, bytes.data(), bytes.size(), 0, reinterpret_cast<const sockaddr *>(&addr), sizeof(sockaddr_in)) < 0)
 		perror("send");
 
 	uint8_t buffer[1024];

@@ -8,6 +8,7 @@
 #include <queue>
 #include <forward_list>
 #include <mutex>
+#include <thread>
 #include "../message/message.h"
 #include <semaphore>
 #include <tuple>

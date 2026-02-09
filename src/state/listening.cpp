@@ -53,7 +53,6 @@ void Listening::reciever() {
 
 unique_ptr<SecureSocket>Listening::accept() {
 	// Esperar a que llegue algún SYN
-	cout << "Esperando SYN..." << endl;
 	requests_semaphore.acquire();
 
 	requests_mtx.lock();
@@ -69,11 +68,8 @@ unique_ptr<SecureSocket>Listening::accept() {
 	
 	Message m = Message::create_synack(get<2>(request) + 1);
 	auto bytes = std::move(m).to_bytes();
-	cout << "Enviando SYN ACK a " << ntohs(addr.sin_port) << endl;
-	if (sendto(skt, (void *) bytes.data(), bytes.size(), 0, reinterpret_cast<const sockaddr *>(&addr), sizeof(sockaddr_in)) < 0)
+	if (sendto(skt, bytes.data(), bytes.size(), 0, reinterpret_cast<const sockaddr *>(&addr), sizeof(sockaddr_in)) < 0)
 		perror("send");
-
-	cout << "SYN ACK enviado" << endl;
 
 	shared_ptr<MessageQueue> msgq = make_shared<MessageQueue>();
 	unique_ptr<Server> server = make_unique<Server>(skt, this, addr, msgq);
@@ -87,9 +83,10 @@ unique_ptr<SecureSocket>Listening::accept() {
 }
 
 void Listening::disconnect(sockaddr_in addr) {
-	connections_mtx.lock();
-	connections.erase(connections.find(pair(addr.sin_addr.s_addr, addr.sin_port)));
-	connections_mtx.unlock();
+	unique_lock lock(connections_mtx);
+
+	auto connection = connections.find(pair(addr.sin_addr.s_addr, addr.sin_port));
+	connections.erase(connection);
 }
 
 void Listening::close() {

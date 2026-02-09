@@ -4,6 +4,7 @@
 #include <mutex>
 #include <vector>
 #include <semaphore>
+#include <optional>
 #include "./message.h"
 
 using namespace std;
@@ -16,6 +17,6 @@ private:
 public:
 	bool empty();
 	Message pop();
-	optional<Message> pop(unsigned time);
+	std::optional<Message> pop(unsigned time);
 	void push(Message message);
 };

@@ -1,5 +1,5 @@
 #include "../external/catch2/catch_amalgamated.hpp"
-#include "../messages/data_stream.h"
+#include "secure_socket/stream/data_stream.h"
 
 #include <vector>
 #include <thread>

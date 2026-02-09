@@ -14,7 +14,7 @@ Message MessageQueue::pop() {
 	return res;
 }
 
-optional<Message> MessageQueue::pop(unsigned time) {
+std::optional<Message> MessageQueue::pop(unsigned time) {
 	chrono::milliseconds ms{time};
 
 	if (!messages.try_acquire_for(ms))

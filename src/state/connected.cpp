@@ -32,7 +32,7 @@ void Connected::sender() {
 
 		// No enviar el mensaje con probablidad 0.05
 		// para simular pérdida de paquetes.
-		if (!message.has_value() || dist(gen) < 0.0)
+		if (!message.has_value() || dist(gen) < 0.05)
 			continue;
 
 		// Si el mensaje no tiene cuerpo (es un ACK) y
@@ -56,10 +56,10 @@ void Connected::sender() {
 
 		int res = sendto(
 			skt,
-			reinterpret_cast<void *>(bytes.data()), // Datos
-			bytes.size(), // Tamaño de datos
+			bytes.data(),
+			bytes.size(),
 			0,
-			reinterpret_cast<const sockaddr *>(&address), // Dirección
+			reinterpret_cast<const sockaddr *>(&address),
 			sizeof(sockaddr_in)
 		);
 		
@@ -141,7 +141,7 @@ void Connected::process_incoming_payload(const vector<uint8_t> &bytes, unsigned 
 	response.set_sequence_num(base);
 	response.set_recieve_window(BUFF_SIZE - (expected_seq_num - base));
 
-	out_queue.push(move(response));
+	out_queue.push(std::move(response));
 }
 
 void Connected::processor() {
@@ -170,7 +170,7 @@ void Connected::processor() {
 			}
 
 			if (m->get_payload_length() > 0)
-				process_incoming_payload(move(*m).get_payload(), m->get_sequence_num());
+				process_incoming_payload(std::move(*m).get_payload(), m->get_sequence_num());
 		} else {
 			// El tiempo terminó sin que llegaran mensajes
 			auto [seq_num, buffer] = send_stream.read_first(MTU);

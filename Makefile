@@ -1,5 +1,7 @@
-CXX      := g++
-CXXFLAGS := -std=c++23 -Wall -Wextra -Wpedantic -g \
+CXX      := clang++
+
+CXXFLAGS := -std=c++23 -Wall -Wextra -Wpedantic \
+            -g -fno-omit-frame-pointer \
             -Iinclude -Iexternal
 
 # =========================
