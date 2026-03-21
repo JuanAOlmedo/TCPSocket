@@ -29,7 +29,6 @@ unique_ptr<State> Initialized::connect(const sockaddr_in addr) {
     sockaddr addr2{};
     socklen_t length = sizeof(sockaddr);
     int timeout = 1;
-    bool connected = false;
     ssize_t recvd = 0;
 
     while (timeout <= 16 && recvd <= 0) {
