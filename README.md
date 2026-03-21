@@ -15,7 +15,6 @@ Una implementación desde cero del protocolo TCP en C++ con algoritmos de contro
 - [Limitaciones Actuales](#limitaciones-actuales)
 - [Depuración y Solución de Problemas](#depuración-y-solución-de-problemas)
 - [Referencias](#referencias)
-- [Licencia](#licencia)
 
 ## Características
 
@@ -67,32 +66,23 @@ Sistema de Mensajes
 
 Cada socket `Connected` ejecuta tres threads daemon:
 
-1. **Thread Processor**: Maneja ACKs y datos entrantes, actualiza ventana de congestión y gestiona el envío de mensajes escribiendo a una cola
-2. **Thread Sender**: Lee de la cola de salida y envía mensajes vía UDP
-3. **Thread Receiver** (Cliente): Toma y guarda paquetes en una cola
-4. **Thread Receiver** (Servidor): Filtra paquetes y demultiplexa entre todas las conexiones existenes de ese puerto
-
-## Requisitos
-
-### Requisitos del Sistema
-- macOS o Linux (sistema compatible con POSIX)
-- C++23 o posterior
-- Librería estándar de C++ (sin dependencias externas)
-
-### Requisitos de Compilación
-- `g++` o `clang`
-- `make` (opcional, para makefile)
+1. **Processor**: Maneja ACKs y datos entrantes, actualiza ventana de congestión y gestiona el envío de mensajes escribiendo a una cola
+2. **Sender**: Lee de la cola de salida y envía mensajes vía UDP
+3.1. **Receiver** (Cliente): Toma y guarda paquetes en una cola
+3.2. **Receiver** (Servidor): Filtra paquetes y demultiplexa entre todas las conexiones existenes de ese puerto
 
 ## Compilación
 
-### Usando g++ directamente
+Solo se probó la compilación en macOS, pero cualquier sistema compatible con POSIX y con C++23 o superior debería soportarla.
+
+Se puede usar g++:
 
 ```bash
 cd sockets
 g++ -std=c++23 -pthread -Iinclude -o secure_socket app/main.cpp src/secure_socket.cpp src/state/*.cpp src/message/*.cpp src/stream/*.cpp src/congestion/*.cpp
 ```
 
-### Usando Makefile (si está disponible)
+O se puede usar make directamente si está disponible:
 
 ```bash
 make
