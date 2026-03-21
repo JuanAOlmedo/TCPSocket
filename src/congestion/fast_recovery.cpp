@@ -1,17 +1,25 @@
+#include "secure_socket/congestion/slow_start.h"
 #include "secure_socket/congestion/fast_recovery.h"
+#include "secure_socket/congestion/congestion_avoidance.h"
 
-void FastRecovery::ack_arrives(unsigned ack_num, unsigned removed) {
-    // Implementación inicial: lógica de recuperación rápida al recibir ACK
-    // Aquí se debería actualizar el estado de la ventana de congestión según el algoritmo Fast Recovery
+FastRecovery::FastRecovery(unsigned thresh, unsigned congestion_window, unsigned last_ack_recieved)
+    : CongestionState(thresh, congestion_window, last_ack_recieved, 0) {}
+
+unique_ptr<CongestionState> FastRecovery::ack_arrives(unsigned ack_num, unsigned removed) {
+    if (ack_num == last_ack_recieved) {
+        congestion_window += MTU;
+        return nullptr;
+    } else if (ack_num > last_ack_recieved) {
+        return make_unique<CongestionAvoidance>(thresh, thresh, last_ack_recieved);
+    }
+
+    return nullptr;
 }
 
-void FastRecovery::timeout() {
-    // Implementación inicial: lógica de timeout en Fast Recovery
-    // Aquí se debería reducir la ventana de congestión y posiblemente cambiar de estado
+unique_ptr<CongestionState> FastRecovery::timeout() {
+    return make_unique<SlowStart>(congestion_window / 2);
 }
 
-bool FastRecovery::fast_retransmission_necessary() {
-    // Implementación inicial: determinar si es necesaria una retransmisión rápida
-    // Retornar false por defecto
-    return false;
+unsigned FastRecovery::get_timer_factor() const {
+    return 1;
 }

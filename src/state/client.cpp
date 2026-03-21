@@ -27,7 +27,7 @@ void Client::start() {
 	ack.set_recieve_window(BUFF_SIZE - (expected_seq_num - base));
 	ack.set_urgent();
 
-	out_queue.push(move(ack));
+	out_queue.push(std::move(ack));
 }
 
 void Client::reciever() {
@@ -40,7 +40,7 @@ void Client::reciever() {
 
 		if (recvd < 1)
 			continue; // Error
-		
+
 		if (length < sizeof(sockaddr_in) || (addr.sa_family != AF_INET && addr.sa_family != AF_UNSPEC))
 			continue; // No es IPv4
 

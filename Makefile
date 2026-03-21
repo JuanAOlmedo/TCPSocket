@@ -1,4 +1,4 @@
-CXX      := clang++
+CXX      := g++
 
 CXXFLAGS := -std=c++23 -Wall -Wextra -Wpedantic \
             -g -fno-omit-frame-pointer \
@@ -10,6 +10,10 @@ CXXFLAGS := -std=c++23 -Wall -Wextra -Wpedantic \
 CORE_SRC := \
 	src/secure_socket.cpp \
 	src/congestion/congestion_controller.cpp \
+	src/congestion/congestion_state.cpp \
+	src/congestion/slow_start.cpp \
+	src/congestion/fast_recovery.cpp \
+	src/congestion/congestion_avoidance.cpp \
 	src/congestion/rtt_calculator.cpp \
 	src/message/message.cpp \
 	src/message/message_queue.cpp \

@@ -22,7 +22,7 @@ void Listening::reciever() {
 		socklen_t length = sizeof(sockaddr);
 
 		ssize_t recvd = recvfrom(skt, buffer, MAX_PKT, 0, &addr, &length);
-		
+
 		if (recvd < 0) {
 		    perror("recvfrom");
 		    continue;
@@ -32,15 +32,15 @@ void Listening::reciever() {
 		Message m = Message::from_bytes(buffer, recvd);
 
 		pair<uint32_t, unsigned short> key(addr_in.sin_addr.s_addr, addr_in.sin_port);
-		
+
 		connections_mtx.lock();
 		auto value = connections.find(key);
 
 		if (value != connections.end()) {
-			value->second->push(move(m));
+			value->second->push(std::move(m));
 		} else if (m.is_syn() && recvd == sizeof(header)) {
 			tuple<uint32_t, unsigned short, unsigned> t(addr_in.sin_addr.s_addr, addr_in.sin_port, m.get_sequence_num());
-			
+
 			requests_mtx.lock();
 			requests.push(t);
 			requests_mtx.unlock();
@@ -59,13 +59,13 @@ unique_ptr<SecureSocket>Listening::accept() {
 	auto request = requests.front();
 	requests.pop();
 	requests_mtx.unlock();
-	
+
 	// Enviar SYN ACK
 	sockaddr_in addr{};
 	addr.sin_family = AF_INET;
 	addr.sin_addr.s_addr = get<0>(request);
 	addr.sin_port = get<1>(request);
-	
+
 	Message m = Message::create_synack(get<2>(request) + 1);
 	auto bytes = std::move(m).to_bytes();
 	if (sendto(skt, bytes.data(), bytes.size(), 0, reinterpret_cast<const sockaddr *>(&addr), sizeof(sockaddr_in)) < 0)
@@ -79,7 +79,7 @@ unique_ptr<SecureSocket>Listening::accept() {
 	connections.insert(pair(pair(get<0>(request), get<1>(request)), msgq));
 	connections_mtx.unlock();
 
-	return make_unique<SecureSocket>(move(server));
+	return make_unique<SecureSocket>(std::move(server));
 }
 
 void Listening::disconnect(sockaddr_in addr) {

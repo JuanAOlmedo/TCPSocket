@@ -1,9 +1,12 @@
-#include "include/secure_socket/congestion/slow_start.h"
+#include "secure_socket/congestion/slow_start.h"
+#include "secure_socket/congestion/fast_recovery.h"
+#include "secure_socket/congestion/congestion_avoidance.h"
+#include <cstddef>
 
 SlowStart::SlowStart(unsigned thresh) :
-    congestion_window(MTU), last_ack_recieved(0), times_recieved(0), timer_factor(1), thresh(thresh) {}
+    CongestionState(thresh, MTU, 0, 0), timer_factor(1) {}
 
-void SlowStart::ack_arrives(unsigned ack_num, unsigned removed) {
+unique_ptr<CongestionState> SlowStart::ack_arrives(unsigned ack_num, unsigned removed) {
     congestion_window += removed;
 
     timer_factor = 1;
@@ -11,17 +14,32 @@ void SlowStart::ack_arrives(unsigned ack_num, unsigned removed) {
 	if (last_ack_recieved < ack_num) {
 		last_ack_recieved = ack_num;
 		times_recieved = 1;
-	} else if (last_ack_recieved == ack_num) {
+	} else if (last_ack_recieved <= ack_num)
 		times_recieved++;
-	}
+
+	if (times_recieved >= 3)
+	    // Se recibieron tres ACKs iguales, pasar al estado FastRecovery
+		return make_unique<FastRecovery>(congestion_window / 2, thresh + 3 * MTU, last_ack_recieved);
+	else if (congestion_window >= thresh)
+        // Se pasó el umbral de congestión, pasar al estado CongestionAvoidance
+		return make_unique<CongestionAvoidance>(thresh, congestion_window, last_ack_recieved);
+
+	// No se alcanzó el umbral, seguir en SlowStart
+	return nullptr;
 }
 
-void SlowStart::timeout() {
-    // Implementación inicial: lógica de slow start al ocurrir timeout
-    // Ejemplo: reiniciar la ventana de congestión a 1 MSS
+unique_ptr<CongestionState> SlowStart::timeout() {
+    thresh = congestion_window / 2;
+
+	congestion_window = MTU;
+
+    if (timer_factor < 16)
+		timer_factor *= 2;
+
+    times_recieved = 0;
+    return nullptr;
 }
 
-bool SlowStart::fast_retransmission_necessary() {
-    // Implementación inicial: determinar si es necesaria retransmisión rápida
-    return false;
+unsigned SlowStart::get_timer_factor() const {
+    return timer_factor;
 }

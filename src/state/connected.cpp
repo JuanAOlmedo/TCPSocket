@@ -17,7 +17,7 @@ Connected::Connected(int skt, sockaddr_in address)
 };
 
 Connected::Connected(int skt, sockaddr_in address, shared_ptr<MessageQueue> in_queue)
-        : congestion_controller(), out_queue(), in_queue(move(in_queue)), send_stream(1), stream(1) {
+        : congestion_controller(), out_queue(), in_queue(std::move(in_queue)), send_stream(1), stream(1) {
 	this->skt = skt;
 	this->address = address;
 };
@@ -52,7 +52,7 @@ void Connected::sender() {
 		if (message->get_payload_length() > 0)
 			congestion_controller.packet_sent(message->get_sequence_num());
 
-		auto bytes = move(*message).to_bytes();
+		auto bytes = std::move(*message).to_bytes();
 
 		int res = sendto(
 			skt,
@@ -62,7 +62,7 @@ void Connected::sender() {
 			reinterpret_cast<const sockaddr *>(&address),
 			sizeof(sockaddr_in)
 		);
-		
+
 		if (res < 0)
 			perror("send");
 	}
@@ -94,7 +94,7 @@ void Connected::generate_messages(pair<unsigned, vector<uint8_t>> data) {
 		         size = MTU;
 
 		for (unsigned i = 0; i <= messages_required; i++) {
-			if (i == messages_required) 
+			if (i == messages_required)
 				size = bytes.size() - MTU * messages_required;
 
 			if (size > 0) {
@@ -108,7 +108,7 @@ void Connected::generate_messages(pair<unsigned, vector<uint8_t>> data) {
 					expected_seq_num,
 					local_recieve_window
 				);
-				out_queue.push(move(response));
+				out_queue.push(std::move(response));
 			}
 		}
 
@@ -155,13 +155,14 @@ void Connected::processor() {
 			if (m->is_ack()) {
 				unsigned removed = send_stream.remove_until(m->get_ack_num());
 
-				congestion_controller.ack_arrives(m->get_ack_num(), removed, m->get_recieve_window());
+				auto [can_send, fast_retransmit] =
+				    congestion_controller.ack_arrives(m->get_ack_num(), removed, m->get_recieve_window());
 
-				if (removed > 0) {
-					// Si el ACK es nuevo (generó que se eliminen bytes del
-					// stream de envío), enviar más datos según lo que se permita
+				if (can_send) {
+					// Si el controlador de congestión indica que se pueden mandar más datos,
+					// enviar más datos según lo que se permita
 					generate_messages(take_bytes());
-				} else if (congestion_controller.fast_retransmission_necessary()) {
+				} else if (fast_retransmit) {
 					// Si es necesaria una retransmisión rápida, enviar un segmento
 					// con MTU bytes
 					generate_messages(send_stream.read_first(MTU));

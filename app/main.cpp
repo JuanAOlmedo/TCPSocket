@@ -10,11 +10,11 @@ pair<vector<T>, vector<T>> split(const vector<T>& v, const T& sep) {
     auto pos = find(v.begin(), v.end(), sep);
     if (pos == v.end())
         return {v, {}};
-    
+
     vector<T> left(v.begin(), pos);         // [begin, pos)
     vector<T> right(pos + 1, v.end());      // (pos, end)
 
-    return {move(left), move(right)};
+    return {std::move(left), std::move(right)};
 }
 
 void atender(unique_ptr<SecureSocket> client) {
@@ -35,7 +35,7 @@ void atender(unique_ptr<SecureSocket> client) {
 
 		auto [w, v2] = split(v, static_cast<uint8_t>('\n'));
 		v = v2;
-		
+
 		for (auto i : w)
 			cout << i;
 		cout << endl;
@@ -55,7 +55,7 @@ int main() {
 		skt.bind(addr);
 		skt.listen();
 		unique_ptr<SecureSocket>client = skt.accept();
-		atender(move(client));
+		atender(std::move(client));
 	} else {
 		unique_ptr<SecureSocket> skt = make_unique<SecureSocket>();
 		addr.sin_port = htons(8085);
@@ -64,8 +64,8 @@ int main() {
 		addr.sin_port = htons(8090);
 		skt->connect(addr);
 
-		atender(move(skt));
+		atender(std::move(skt));
 	}
 
-	return 0;	
+	return 0;
 }
