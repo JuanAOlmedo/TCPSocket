@@ -195,7 +195,3 @@ Agregar a `src/state/connected.cpp` para logging detallado:
 ## Referencias
 
 Esta implementación se basa en gran medida en la muy buena descripción de TCP y protocolos de red que se encuentra en _Computer Networking: A Top-Down Approach_ de Kurose & Ross.
-
-## Licencia
-
-Este proyecto se proporciona tal cual con propósitos educativos. Siéntete libre de usar, modificar y distribuir.
