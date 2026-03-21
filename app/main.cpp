@@ -77,7 +77,7 @@ int main() {
         cout << "Puerto en el que escuchar: ";
         cin >> puerto;
 
-        addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        addr.sin_addr.s_addr = htonl(INADDR_ANY);
         addr.sin_port = htons(puerto);
 
         SecureSocket skt;
