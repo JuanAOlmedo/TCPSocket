@@ -1,6 +1,6 @@
-# Implementación de Socket TCP Seguro
+# Implementación de TCP
 
-Una implementación robusta desde cero del protocolo TCP en C++ con algoritmos de control de congestión, manejo de mensajes concurrentes y transmisión confiable de datos, construida sobre UDP. Incluye una aplicación de ejemplo que demuestra el uso de la implementación.
+Una implementación desde cero del protocolo TCP en C++ con algoritmos de control de congestión, manejo de mensajes concurrentes y transmisión confiable de datos, construida sobre UDP. Incluye una aplicación de ejemplo que demuestra el uso de la implementación.
 
 ## Tabla de Contenidos
 
@@ -9,11 +9,10 @@ Una implementación robusta desde cero del protocolo TCP en C++ con algoritmos d
 - [Requisitos](#requisitos)
 - [Compilación](#compilación)
 - [Uso](#uso)
-- [Detalles Técnicos](#detalles-técnicos)
 - [Estructura del Proyecto](#estructura-del-proyecto)
 - [Highlights de Implementación](#highlights-de-implementación)
 - [Testing](#testing)
-- [Limitaciones Conocidas y Mejoras Futuras](#limitaciones-conocidas-y-mejoras-futuras)
+- [Limitaciones Actuales](#limitaciones-actuales)
 - [Depuración y Solución de Problemas](#depuración-y-solución-de-problemas)
 - [Referencias](#referencias)
 - [Licencia](#licencia)
@@ -68,9 +67,10 @@ Sistema de Mensajes
 
 Cada socket `Connected` ejecuta tres threads daemon:
 
-1. **Thread Sender**: Lee de la cola de salida y envía mensajes vía UDP
-2. **Thread Processor**: Maneja ACKs y datos entrantes, actualiza ventana de congestión
-3. **Thread Receiver** (Solo Cliente): Filtra paquetes entrantes para esta conexión
+1. **Thread Processor**: Maneja ACKs y datos entrantes, actualiza ventana de congestión y gestiona el envío de mensajes escribiendo a una cola
+2. **Thread Sender**: Lee de la cola de salida y envía mensajes vía UDP
+3. **Thread Receiver** (Cliente): Toma y guarda paquetes en una cola
+4. **Thread Receiver** (Servidor): Filtra paquetes y demultiplexa entre todas las conexiones existenes de ese puerto
 
 ## Requisitos
 
@@ -121,67 +121,17 @@ make
    - Escribir en cualquier terminal y presionar Enter
    - Los mensajes aparecen en la otra terminal con identificación del remitente
 
-## Detalles Técnicos
-
-### Formato de Header TCP
-
-```
-struct header {
-    uint32_t sequence_number;      // 4 bytes
-    uint32_t ack_number;           // 4 bytes
-    uint16_t flags;                // SYN, ACK, FIN, etc.
-    uint16_t receive_window;       // Control de flujo
-    uint16_t checksum;             // Validación opcional
-    uint16_t urgent_pointer;       // Para datos urgentes
-    // ... payload sigue
-};
-```
-
-### Máquina de Estados de Control de Congestión
-
-```
-         [Slow Start]
-              |
-              | (ssthresh alcanzado o pérdida detectada)
-              v
-      [Congestion Avoidance]
-              |
-              | (3 ACKs duplicados o timeout)
-              v
-       [Fast Recovery]
-              |
-              | (ACK nuevo recibido)
-              v
-      [Congestion Avoidance]
-```
-
-### Estimación de RTT
-
-Utiliza el algoritmo de Karn con media móvil exponencial:
-- Muestrea RTT en cada transmisión exitosa
-- Ignora mediciones de RTT de segmentos retransmitidos
-- Calcula RTO = SRTT + 4 * RTTVAR
-- Valores de timeout adaptativo previenen retransmisión prematura
-
-### Ordenamiento de Mensajes y Buffering
-
-- **DataStream**: Paquetes fuera de orden almacenados en estructura de árbol
-- **Expected Sequence Number**: Rastrea la secuencia más alta recibida en orden
-- **Reensamblaje**: Gaps detectados automáticamente y disparan ACKs duplicados
-- **Control de Flujo**: Receptor anuncia tamaño de ventana para prevenir overflow
-
 ## Estructura del Proyecto
 
 ```
 sockets/
-├── README.md                           # Este archivo
 ├── app/
 │   └── main.cpp                        # Aplicación CLI interactiva
 ├── include/
 │   └── secure_socket/
 │       ├── secure_socket.h             # API pública
 │       ├── state/                      # Posibles estados del socket
-│       ├── message/
+│       ├── message/                    # Estructura de mensajes y colas
 │       ├── congestion/                 # Control de congestión
 │       └── stream/                     # Buffer de entrega ordenada
 ├── src/                                # Implementación
@@ -214,59 +164,19 @@ El **Patrón State** encapsula la lógica del protocolo en cada etapa:
 
 ## Testing
 
-### Testing Manual
+Se incluye un conjunto básico de tests de integración que verifican las funcionalidades principales de la implementación, con simulación de pérdida de paquetes y cargas grandes (> 64KB).
 
-1. **Conexión Única**
-   ```bash
-   # Terminal 1
-   ./secure_socket
-   0
-   8888
-   
-   # Terminal 2
-   ./secure_socket
-   1
-   127.0.0.1
-   8888
-   ```
+Los tests se pueden compilar con:
 
-2. **Simular Pérdida de Paquetes**
-   - Editar `src/state/connected.cpp` línea ~40: `if (!message.has_value() || dist(gen) < 0.05)`
-   - Aumentar `0.05` (5% de pérdida) a valores más altos para testear robustez
+```bash
+make tests
+```
 
-3. **Monitorear Desempeño**
-   - Agregar logs de timing en threads sender/processor
-   - Observar crecimiento de ventana de congestión en slow start vs. congestion avoidance
-   - Verificar latencia de ACK bajo diferentes condiciones de red
+## Limitaciones Actuales
 
-### Testing de Carga
-
-- Enviar mensajes grandes (>65KB) para testear fragmentación
-- Ciclos rápidos de envío/recepción para estressar coordinación de threads
-- Delays de red vía `tc` (Linux) o Network Link Conditioner (macOS)
-
-## Limitaciones Conocidas y Mejoras Futuras
-
-### Limitaciones Actuales
-
-1. **Sin Validación de Checksum**: Asume enlace UDP confiable (usar con cuidado en redes reales)
-2. **MTU Fijo**: Codificado a 1500 bytes, sin descubrimiento de MTU de ruta
-3. **Opciones Limitadas**: Sin opciones TCP (SACK, timestamp, window scaling)
-4. **Un Socket por Puerto**: No se pueden bindear múltiples sockets al mismo puerto local
-5. **Cierre Graceful**: Sin handshake cuádruple FIN/FIN-ACK
-
-### Mejoras Planeadas
-
-- [ ] Implementar handshake TCP adecuado (SYN, SYN-ACK, ACK)
-- [ ] Agregar cálculo y validación de checksum
-- [ ] Implementar terminación de conexión graceful (flag FIN)
-- [ ] Soportar Selective Acknowledgment (SACK) para recuperación más rápida
-- [ ] Descubrimiento dinámico de MTU
-- [ ] Algoritmo de Nagle para coalescencia de paquetes pequeños
-- [ ] Mecanismo de keep-alive
-- [ ] Tests unitarios con Google Test framework
-- [ ] Benchmarks de desempeño (throughput, latencia, recuperación de pérdidas)
-- [ ] Modo de logging/debugging extendido
+1. **MTU Fijo**: Codificado a 1500 bytes, sin descubrimiento de MTU de ruta
+2. **Opciones Limitadas**: Sin opciones TCP (SACK, timestamp, window scaling)
+3. **Cierre Graceful**: Sin handshake cuádruple FIN/FIN-ACK
 
 ## Depuración y Solución de Problemas
 
@@ -284,7 +194,7 @@ Agregar a `src/state/connected.cpp` para logging detallado:
 
 ## Referencias
 
-Esta implementación se basa en gran medida en la excelente descripción de TCP y protocolos de red que se encuentra en _Computer Networking: A Top-Down Approach_ de Kurose & Ross.
+Esta implementación se basa en gran medida en la muy buena descripción de TCP y protocolos de red que se encuentra en _Computer Networking: A Top-Down Approach_ de Kurose & Ross.
 
 ## Licencia
 
