@@ -162,7 +162,6 @@ void Connected::processor() {
 					// stream de envío), enviar más datos según lo que se permita
 					generate_messages(take_bytes());
 				} else if (congestion_controller.fast_retransmission_necessary()) {
-					cout << "D";
 					// Si es necesaria una retransmisión rápida, enviar un segmento
 					// con MTU bytes
 					generate_messages(send_stream.read_first(MTU));

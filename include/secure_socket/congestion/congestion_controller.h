@@ -7,14 +7,16 @@
 
 using namespace std;
 
+class CongestionState;
+
 class CongestionController {
 private:
-	unsigned last_ack_recieved, times_recieved;
 	unsigned congestion_window;
 	uint16_t recieve_window;
 	unsigned timer_factor;
 	RTTCalculator rtt_calculator;
 	mutex mtx;
+	unique_ptr<CongestionState> state;
 
 public:
 	CongestionController();
