@@ -92,19 +92,14 @@ make
 
 ### Inicio Rápido
 
-1. **Iniciar el Servidor** (Terminal 1)
+1. **Iniciar el Servidor** (Terminal 1): El servidor va a escuchar en el puerto 8080
    ```bash
-   ./secure_socket
-   # Seleccionar: 0
-   # Puerto en el que escuchar: 5555
+   ./secure_socket 8080
    ```
 
 2. **Iniciar el Cliente** (Terminal 2)
    ```bash
-   ./secure_socket
-   # Seleccionar: 1
-   # IP del servidor: 127.0.0.1
-   # Puerto del servidor: 5555
+   ./secure_socket 127.0.0.1 8080
    ```
 
 3. **Enviar Mensajes**

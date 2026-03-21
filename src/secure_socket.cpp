@@ -1,3 +1,4 @@
+#include <arpa/inet.h>
 #include "secure_socket/state/state.h"
 #include "secure_socket/state/initialized.h"
 #include "secure_socket/secure_socket.h"
@@ -25,7 +26,23 @@ void SecureSocket::bind(const sockaddr_in addr) {
 	state->bind(addr);
 }
 
+void SecureSocket::bind(string ip, uint16_t port) {
+	sockaddr_in addr;
+	addr.sin_family = AF_INET;
+	addr.sin_port = htons(port);
+	addr.sin_addr.s_addr = inet_addr(ip.c_str());
+	state->bind(addr);
+}
+
 void SecureSocket::connect(const sockaddr_in addr) {
+	state = state->connect(addr);
+}
+
+void SecureSocket::connect(string ip, uint16_t port) {
+	sockaddr_in addr;
+	addr.sin_family = AF_INET;
+	addr.sin_port = htons(port);
+	addr.sin_addr.s_addr = inet_addr(ip.c_str());
 	state = state->connect(addr);
 }
 

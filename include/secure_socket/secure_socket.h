@@ -26,8 +26,10 @@ public:
 	// Le asigna al socket la dirección especificada
 	// PRE: No se está conectado ni escuchando
 	void bind(const sockaddr_in addr);
+	void bind(string ip, uint16_t port);
 	// Establece una conexión con la dirección especificada
 	void connect(const sockaddr_in addr);
+	void connect(string ip, uint16_t port);
 	// Espera a recibir una conexión
 	// PRE: No se está conectado ni escuchando
 	void listen();

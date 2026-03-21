@@ -4,6 +4,7 @@
 #include <string>
 #include <thread>
 #include <atomic>
+#include <regex>
 
 using namespace std;
 
@@ -32,7 +33,6 @@ void receiver(SecureSocket* client, atomic<bool>& running, atomic<int>& turn, st
 
 void sender(SecureSocket* client, atomic<bool>& running, atomic<int>& turn) {
     string s;
-    getline(cin, s);
     while (running) {
         cout << "> " << flush;
         if (!getline(cin, s)) {
@@ -63,52 +63,89 @@ void atender(unique_ptr<SecureSocket> client, string nombre) {
     recv_thread.join();
 }
 
-int main() {
-    sockaddr_in addr{};
-    addr.sin_family = AF_INET;
+string leer_ip(string prompt) {
+    string ip;
+    cout << prompt << ": ";
+    cin >> ip;
+    const regex patron_ip(R"(^((25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$)");
 
-    cout << "Ingrese 0 para ser el servidor, 1 para ser el cliente: ";
-    int x;
-    cin >> x;
+    while (!regex_match(ip, patron_ip)) {
+        cout << "La IP no es válida: ";
+        cin >> ip;
+    }
 
-    if (x == 0) {
-        // --- SERVIDOR ---
-        int puerto;
-        cout << "Puerto en el que escuchar: ";
+    return ip;
+}
+
+
+int leer_puerto(string prompt) {
+    int puerto;
+    cout << prompt << ": ";
+    cin >> puerto;
+    while (puerto <= 0 || puerto > 65535) {
+        cout << "El puerto tiene que estar en el rango 1-65535: ";
         cin >> puerto;
+    }
+    return puerto;
+}
 
-        addr.sin_addr.s_addr = htonl(INADDR_ANY);
-        addr.sin_port = htons(puerto);
+int main(int argc, char* argv[]) {
+    const regex patron_ip(R"(^((25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$)");
+    const regex patron_puerto(R"(^[0-9]{1,5}$)");
+
+    if (argc < 3) {
+        cerr << "Uso:\n"
+             << "  " << argv[0] << " listen <puerto>\n"
+             << "  " << argv[0] << " connect <ip> <puerto>\n";
+        return 1;
+    }
+
+    string modo = argv[1];
+
+    if (modo == "listen") {
+        if (!regex_match(argv[2], patron_puerto) || stoi(argv[2]) <= 0 || stoi(argv[2]) > 65535) {
+            cerr << "El puerto no es válido: " << argv[2] << "\n";
+            return 1;
+        }
+
+        int puerto = stoi(argv[2]);
 
         SecureSocket skt;
-        skt.bind(addr);
+        skt.bind("0.0.0.0", puerto);
         skt.listen();
         unique_ptr<SecureSocket> client = skt.accept();
-        atender(std::move(client), "Cliente");
-    } else {
-        // --- CLIENTE ---
-        string ip;
-        int puerto;
-        cout << "IP del servidor: ";
-        cin >> ip;
-        cout << "Puerto del servidor: ";
-        cin >> puerto;
 
-        addr.sin_addr.s_addr = htonl(INADDR_ANY);
-        addr.sin_port = htons(0); // Puerto local aleatorio: 0
+        atender(std::move(client), "Cliente");
+    } else if (modo == "connect") {
+        if (argc < 4) {
+            cerr << "Uso: " << argv[0] << " connect <ip> <puerto>\n";
+            return 1;
+        }
+
+        string ip = argv[2];
+        if (!regex_match(ip, patron_ip)) {
+            cerr << "La IP no es válida: " << ip << "\n";
+            return 1;
+        }
+
+        if (!regex_match(argv[3], patron_puerto) || stoi(argv[3]) <= 0 || stoi(argv[3]) > 65535) {
+            cerr << "El puerto no es válido: " << argv[3] << "\n";
+            return 1;
+        }
+
+        int puerto = stoi(argv[3]);
 
         unique_ptr<SecureSocket> skt = make_unique<SecureSocket>();
-        skt->bind(addr);
-
-        // Dirección del servidor
-        sockaddr_in server_addr{};
-        server_addr.sin_family = AF_INET;
-        inet_pton(AF_INET, ip.c_str(), &server_addr.sin_addr);
-        server_addr.sin_port = htons(puerto);
-
-        skt->connect(server_addr);
-
+        skt->bind("0.0.0.0", 0);
+        skt->connect(ip, puerto);
         atender(std::move(skt), ip);
+
+    } else {
+        cerr << "Modo desconocido: " << modo << "\n"
+             << "Uso:\n"
+             << "  " << argv[0] << " listen <puerto>\n"
+             << "  " << argv[0] << " connect <ip> <puerto>\n";
+        return 1;
     }
 
     return 0;
