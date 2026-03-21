@@ -113,6 +113,8 @@ int main(int argc, char* argv[]) {
         SecureSocket skt;
         skt.bind("0.0.0.0", puerto);
         skt.listen();
+
+        cout << "Esperando conexión...\n";
         unique_ptr<SecureSocket> client = skt.accept();
 
         atender(std::move(client), "Cliente");
@@ -139,7 +141,6 @@ int main(int argc, char* argv[]) {
         skt->bind("0.0.0.0", 0);
         skt->connect(ip, puerto);
         atender(std::move(skt), ip);
-
     } else {
         cerr << "Modo desconocido: " << modo << "\n"
              << "Uso:\n"

@@ -3,6 +3,7 @@
 #include "secure_socket/state/initialized.h"
 #include "secure_socket/message/message.h"
 #include "secure_socket/message/message_queue.h"
+#include <iostream>
 #include <thread>
 
 using namespace std;
@@ -12,7 +13,7 @@ Initialized::Initialized(int skt) {
 }
 
 void Initialized::bind(const sockaddr_in addr) {
-	::bind(skt, reinterpret_cast<const sockaddr *>(&addr), sizeof(sockaddr_in));	
+	::bind(skt, reinterpret_cast<const sockaddr *>(&addr), sizeof(sockaddr_in));
 }
 
 unique_ptr<State> Initialized::listen() {
@@ -23,18 +24,43 @@ unique_ptr<State> Initialized::listen() {
 }
 
 unique_ptr<State> Initialized::connect(const sockaddr_in addr) {
-	// Enviar SYN
-	Message m = Message::create_syn(0);
-	auto bytes = std::move(m).to_bytes();
-	if (sendto(skt, bytes.data(), bytes.size(), 0, reinterpret_cast<const sockaddr *>(&addr), sizeof(sockaddr_in)) < 0)
-		perror("send");
+    // Enviar SYN con retries exponenciales
+    uint8_t buffer[1024];
+    sockaddr addr2{};
+    socklen_t length = sizeof(sockaddr);
+    int timeout = 1;
+    bool connected = false;
+    ssize_t recvd = 0;
 
-	uint8_t buffer[1024];
-	sockaddr addr2{};
-	socklen_t length = sizeof(sockaddr);
+    while (timeout <= 16 && recvd <= 0) {
+        // Enviar SYN
+        Message m = Message::create_syn(0);
+        auto bytes = std::move(m).to_bytes();
+        if (sendto(skt, bytes.data(), bytes.size(), 0,
+                   reinterpret_cast<const sockaddr*>(&addr), sizeof(sockaddr_in)) < 0) {
+            perror("send");
+            throw std::runtime_error("Error enviando SYN");
+        }
 
-	// Esperar SYN ACK
-	size_t recvd = recvfrom(skt, buffer, MAX_PKT, 0, &addr2, &length);
+        // Configurar timeout en el socket
+        struct timeval tv { .tv_sec = timeout, .tv_usec = 0 };
+        setsockopt(skt, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+
+        // Esperar SYN-ACK
+        recvd = recvfrom(skt, buffer, MAX_PKT, 0, &addr2, &length);
+
+        if (errno == EAGAIN || errno == EWOULDBLOCK) {
+            std::cerr << "Timeout esperando respuesta del servidor, reintentando en " << timeout << "s...\n";
+            timeout *= 2;
+        } else if (recvd < 0) {
+            perror("recvfrom");
+            throw std::runtime_error("Error esperando SYN-ACK");
+        }
+    }
+
+    if (recvd <= 0) {
+        throw std::runtime_error("No se pudo conectar: timeout esperando SYN-ACK");
+    }
 
 	sockaddr_in addr_in = *reinterpret_cast<sockaddr_in *>(&addr2);
 	Message response = Message::from_bytes(buffer, recvd);
