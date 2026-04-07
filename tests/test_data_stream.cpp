@@ -1,10 +1,9 @@
 #include "../external/catch2/catch_amalgamated.hpp"
-#include "secure_socket/stream/data_stream.h"
+#include "secure_socket/stream/data_stream.hpp"
 
 #include <vector>
 #include <thread>
 #include <chrono>
-#include <atomic>
 
 using namespace std;
 

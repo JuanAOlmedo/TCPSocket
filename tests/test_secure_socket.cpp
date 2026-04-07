@@ -1,5 +1,5 @@
 #include "../external/catch2/catch_amalgamated.hpp"
-#include "secure_socket/secure_socket.h"
+#include "secure_socket/secure_socket.hpp"
 
 #include <thread>
 #include <chrono>
@@ -14,7 +14,7 @@ static sockaddr_in localhost_addr(uint16_t port) {
     addr.sin_port = htons(port);
     return addr;
 }
-/*
+
 TEST_CASE("SecureSocket puede bindear y escuchar", "[SecureSocket]") {
     SecureSocket server;
 
@@ -101,7 +101,7 @@ TEST_CASE("send puede enviar buffers grandes", "[SecureSocket][thread]") {
 
     vector<uint8_t> received = accepted->recieve();
     REQUIRE(received == big);
-}*/
+}
 
 TEST_CASE("send puede enviar buffers más grandes que el del receptor", "[SecureSocket][thread]") {
     vector<uint8_t> recieved;
