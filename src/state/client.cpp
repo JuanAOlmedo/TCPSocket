@@ -1,6 +1,5 @@
-#include "secure_socket/state/client.h"
-#include "secure_socket/secure_socket.h"
-#include "secure_socket/message/message.h"
+#include "secure_socket/state/client.hpp"
+#include "secure_socket/message/message.hpp"
 #include <thread>
 
 using namespace std;

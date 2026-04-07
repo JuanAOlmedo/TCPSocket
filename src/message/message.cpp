@@ -1,8 +1,7 @@
-#include "secure_socket/message/message.h"
+#include "secure_socket/message/message.hpp"
 #include <memory.h>
-#include <iostream>
 #include <cstring>
-#include "secure_socket/stream/data_stream.h"
+#include "secure_socket/stream/data_stream.hpp"
 
 using namespace std;
 
@@ -140,7 +139,7 @@ unsigned Message::get_payload_length() {
 }
 
 vector<uint8_t> Message::get_payload() && {
-	return move(payload);
+	return std::move(payload);
 }
 
 vector<uint8_t> Message::to_bytes() && {

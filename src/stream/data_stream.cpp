@@ -1,9 +1,10 @@
-#include "secure_socket/stream/data_stream.h"
+#include "secure_socket/stream/data_stream.hpp"
 #include <chrono>
-#include <iostream>
 #include <algorithm>
 
 using namespace std;
+
+DataStream::DataStream() : base(0), empty(true) {}
 
 DataStream::DataStream(unsigned base) {
 	this->base = base;

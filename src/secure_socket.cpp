@@ -1,7 +1,7 @@
 #include <arpa/inet.h>
-#include "secure_socket/state/state.h"
-#include "secure_socket/state/initialized.h"
-#include "secure_socket/secure_socket.h"
+#include "secure_socket/state/state.hpp"
+#include "secure_socket/state/initialized.hpp"
+#include "secure_socket/secure_socket.hpp"
 
 using namespace std;
 
@@ -11,7 +11,7 @@ SecureSocket::SecureSocket() {
 }
 
 SecureSocket::SecureSocket(unique_ptr<State> state) {
-	this->state = move(state);
+	this->state = std::move(state);
 }
 
 SecureSocket::~SecureSocket() {
@@ -26,7 +26,7 @@ void SecureSocket::bind(const sockaddr_in addr) {
 	state->bind(addr);
 }
 
-void SecureSocket::bind(string ip, uint16_t port) {
+void SecureSocket::bind(const string &ip, uint16_t port) {
 	sockaddr_in addr;
 	addr.sin_family = AF_INET;
 	addr.sin_port = htons(port);
@@ -38,7 +38,7 @@ void SecureSocket::connect(const sockaddr_in addr) {
 	state = state->connect(addr);
 }
 
-void SecureSocket::connect(string ip, uint16_t port) {
+void SecureSocket::connect(const string &ip, uint16_t port) {
 	sockaddr_in addr;
 	addr.sin_family = AF_INET;
 	addr.sin_port = htons(port);

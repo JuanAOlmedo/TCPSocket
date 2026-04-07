@@ -1,4 +1,4 @@
-#include "secure_socket/message/message_queue.h"
+#include "secure_socket/message/message_queue.hpp"
 #include <chrono>
 #include <optional>
 
@@ -30,7 +30,7 @@ std::optional<Message> MessageQueue::pop(unsigned time) {
 
 void MessageQueue::push(Message message) {
 	lock_guard lock(mtx);
-	msgq.push(move(message));
+	msgq.push(std::move(message));
 	messages.release();
 }
 

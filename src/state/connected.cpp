@@ -1,12 +1,8 @@
-#include "secure_socket/state/connected.h"
-#include "secure_socket/secure_socket.h"
-#include "secure_socket/message/message.h"
-#include <thread>
+#include "secure_socket/state/connected.hpp"
+#include "secure_socket/message/message.hpp"
 #include <optional>
-#include <iostream>
 #include <random>
 #include <algorithm>
-#include <chrono>
 
 using namespace std;
 
@@ -22,6 +18,25 @@ Connected::Connected(int skt, sockaddr_in address, shared_ptr<MessageQueue> in_q
 	this->address = address;
 };
 
+void Connected::send(const void *buffer, size_t size) {
+	auto bytes = reinterpret_cast<const uint8_t *>(buffer);
+
+	send_stream.write({bytes, bytes + size});
+	generate_messages(take_bytes());
+
+	send_stream.wait_for_empty(1000);
+}
+
+vector<uint8_t> Connected::recieve() {
+	stream.wait_for_data();
+	auto v = stream.read_first(BUFF_SIZE);
+
+	if (v.second.size() > 0)
+		stream.remove_first(v.second.size());
+
+	return v.second;
+}
+
 void Connected::sender() {
 	random_device rd;
 	mt19937 gen(rd());
@@ -35,10 +50,12 @@ void Connected::sender() {
 		if (!message.has_value() || dist(gen) < 0.05)
 			continue;
 
-		// Si el mensaje no tiene cuerpo (es un ACK) y
-		// hay mensajes para mandar o ya se envió un ACK hace menos de 500ms, no enviarlo.
+		// Las siguientes líneas son una implementación de ACKs cumulativos.
+		// Si el mensaje no tiene cuerpo (es un ACK) y no es urgente (no
+		// fue disparado por retransmisión rápida), buscar otro ACK (o
+		// cualquier mensaje) en la cola y reemplazarlo si existe.
 		if (message->get_payload_length() == 0 && !message->is_urgent()) {
-			// Esperar hasta 100 milisegundos para enviar el ACK
+			// Esperar hasta 100 milisegundos por el siguiente ACK
 			optional<Message> next_message = out_queue.pop(
 				min(congestion_controller.get_rtt(), (unsigned) 100)
 			);
@@ -49,6 +66,8 @@ void Connected::sender() {
 				message = next_message;
 		}
 
+		// Registrar el paquete en el controlador de congestión si
+		// tiene payload para calcular RTTs
 		if (message->get_payload_length() > 0)
 			congestion_controller.packet_sent(message->get_sequence_num());
 
@@ -129,7 +148,7 @@ void Connected::process_incoming_payload(const vector<uint8_t> &bytes, unsigned 
 
 		// Si el paquete llena un agujero en el stream (el expected_seq_num
 		// creció más de lo que debería solo con el paquete), enviar el ACK
-		// inmediatamente
+		// inmediatamente con la flag de urgente.
 		expected_seq_num = stream.get_expected_seq_num();
 		if (seq_num + bytes.size() < expected_seq_num)
 			response.set_urgent();
@@ -186,21 +205,3 @@ void Connected::processor() {
 	}
 }
 
-void Connected::send(const void *buffer, size_t size) {
-	auto bytes = reinterpret_cast<const uint8_t *>(buffer);
-
-	send_stream.write({bytes, bytes + size});
-	generate_messages(take_bytes());
-
-	send_stream.wait_for_empty(1000);
-}
-
-vector<uint8_t> Connected::recieve() {
-	stream.wait_for_data();
-	auto v = stream.read_first(BUFF_SIZE);
-
-	if (v.second.size() > 0)
-		stream.remove_first(v.second.size());
-
-	return v.second;
-}

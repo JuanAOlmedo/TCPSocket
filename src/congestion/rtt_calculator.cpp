@@ -1,6 +1,5 @@
-#include "secure_socket/congestion/rtt_calculator.h"
+#include "secure_socket/congestion/rtt_calculator.hpp"
 #include <cmath>
-#include <iostream>
 #include <algorithm>
 
 #define MIN_RTT 10

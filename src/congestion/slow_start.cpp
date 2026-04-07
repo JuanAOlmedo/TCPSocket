@@ -1,6 +1,6 @@
-#include "secure_socket/congestion/slow_start.h"
-#include "secure_socket/congestion/fast_recovery.h"
-#include "secure_socket/congestion/congestion_avoidance.h"
+#include "secure_socket/congestion/slow_start.hpp"
+#include "secure_socket/congestion/fast_recovery.hpp"
+#include "secure_socket/congestion/congestion_avoidance.hpp"
 #include <cstddef>
 
 SlowStart::SlowStart(unsigned thresh) :

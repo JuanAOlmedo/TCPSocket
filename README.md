@@ -90,8 +90,6 @@ make
 
 ## Uso
 
-### Inicio Rápido
-
 1. **Iniciar el Servidor** (Terminal 1): El servidor va a escuchar en el puerto 8080
    ```bash
    ./secure_socket 8080

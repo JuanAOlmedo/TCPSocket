@@ -1,11 +1,11 @@
-#include "secure_socket/congestion/slow_start.h"
-#include "secure_socket/congestion/fast_recovery.h"
-#include "secure_socket/congestion/congestion_avoidance.h"
+#include "secure_socket/congestion/slow_start.hpp"
+#include "secure_socket/congestion/fast_recovery.hpp"
+#include "secure_socket/congestion/congestion_avoidance.hpp"
 
 FastRecovery::FastRecovery(unsigned thresh, unsigned congestion_window, unsigned last_ack_recieved)
     : CongestionState(thresh, congestion_window, last_ack_recieved, 0) {}
 
-unique_ptr<CongestionState> FastRecovery::ack_arrives(unsigned ack_num, unsigned removed) {
+unique_ptr<CongestionState> FastRecovery::ack_arrives(unsigned ack_num, [[maybe_unused]] unsigned removed) {
     if (ack_num == last_ack_recieved) {
         congestion_window += MTU;
         return nullptr;

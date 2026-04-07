@@ -1,10 +1,8 @@
-#include "secure_socket/state/client.h"
-#include "secure_socket/state/listening.h"
-#include "secure_socket/state/initialized.h"
-#include "secure_socket/message/message.h"
-#include "secure_socket/message/message_queue.h"
+#include "secure_socket/state/client.hpp"
+#include "secure_socket/state/listening.hpp"
+#include "secure_socket/state/initialized.hpp"
+#include "secure_socket/message/message.hpp"
 #include <iostream>
-#include <thread>
 
 using namespace std;
 

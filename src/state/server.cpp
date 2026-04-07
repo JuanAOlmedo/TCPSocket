@@ -1,10 +1,7 @@
-#include "secure_socket/state/server.h"
-#include "secure_socket/state/listening.h"
-#include "secure_socket/secure_socket.h"
-#include "secure_socket/message/message.h"
+#include "secure_socket/state/server.hpp"
+#include "secure_socket/state/listening.hpp"
 
 #include <thread>
-#include <iostream>
 
 using namespace std;
 

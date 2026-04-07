@@ -1,4 +1,4 @@
-#include "secure_socket/secure_socket.h"
+#include "secure_socket/secure_socket.hpp"
 #include <arpa/inet.h>
 #include <iostream>
 #include <string>
@@ -8,7 +8,7 @@
 
 using namespace std;
 
-void receiver(SecureSocket* client, atomic<bool>& running, atomic<int>& turn, string nombre) {
+void receiver(SecureSocket* client, atomic<bool> &running, atomic<int> &turn, const string &nombre) {
     vector<uint8_t> v;
     while (running) {
         auto r = client->recieve();
@@ -63,7 +63,7 @@ void atender(unique_ptr<SecureSocket> client, string nombre) {
     recv_thread.join();
 }
 
-string leer_ip(string prompt) {
+string leer_ip(const string &prompt) {
     string ip;
     cout << prompt << ": ";
     cin >> ip;
@@ -78,7 +78,7 @@ string leer_ip(string prompt) {
 }
 
 
-int leer_puerto(string prompt) {
+int leer_puerto(const string &prompt) {
     int puerto;
     cout << prompt << ": ";
     cin >> puerto;

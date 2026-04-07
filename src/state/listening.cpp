@@ -1,8 +1,7 @@
-#include "secure_socket/state/server.h"
-#include "secure_socket/state/listening.h"
-#include "secure_socket/secure_socket.h"
-#include "secure_socket/message/message.h"
-#include <thread>
+#include "secure_socket/state/server.hpp"
+#include "secure_socket/state/listening.hpp"
+#include "secure_socket/secure_socket.hpp"
+#include "secure_socket/message/message.hpp"
 
 using namespace std;
 
@@ -33,18 +32,23 @@ void Listening::reciever() {
 
 		pair<uint32_t, unsigned short> key(addr_in.sin_addr.s_addr, addr_in.sin_port);
 
+		// connections se usa para implementar multiplexación de paquetes entre todos los servidores
+		// conectados según IP y puerto origen. 
 		connections_mtx.lock();
 		auto value = connections.find(key);
 
 		if (value != connections.end()) {
+			// Ya existe una conexión con el cliente que mandó el paquete.
+			// Asignarle a él el paquete.
 			value->second->push(std::move(m));
 		} else if (m.is_syn() && recvd == sizeof(header)) {
+			// El paquete que llegó es de un nuevo cliente, añadirlo a la cola de requests.
 			tuple<uint32_t, unsigned short, unsigned> t(addr_in.sin_addr.s_addr, addr_in.sin_port, m.get_sequence_num());
 
 			requests_mtx.lock();
 			requests.push(t);
 			requests_mtx.unlock();
-			requests_semaphore.release();
+			requests_semaphore.release(); // Despertar a Listening::accept() cuando sea ejecutada.
 		}
 
 		connections_mtx.unlock();

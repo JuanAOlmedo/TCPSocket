@@ -1,0 +1,4 @@
+--enable=style
+--include=include/
+-I include/
+src/
