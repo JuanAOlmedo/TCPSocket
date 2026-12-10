@@ -9,7 +9,7 @@
 *.exe
 
 # Ejecutables generados
-secure_socket
+./secure_socket
 secure_socket_tests
 
 # =========================
