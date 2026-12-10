@@ -5,24 +5,25 @@
 
 using namespace std;
 
-Server::Server(int skt, Listening *parent, sockaddr_in address, shared_ptr<MessageQueue> in_queue)
-	: Connected(skt, address, in_queue) {
-	this->parent = parent;
+Server::Server(int skt, Listening *parent, sockaddr_in address,
+               shared_ptr<MessageQueue> in_queue)
+    : Connected(skt, address, in_queue) {
+  this->parent = parent;
 }
 
 void Server::start() {
-    sender_thread = std::thread(&Server::sender, this);
-    processor_thread = std::thread(&Server::processor, this);
+  sender_thread = std::thread(&Server::sender, this);
+  processor_thread = std::thread(&Server::processor, this);
 }
 
 void Server::close() {
-	running.store(false);
+  running.store(false);
 
-	if (sender_thread.joinable())
-		sender_thread.join();
+  if (sender_thread.joinable())
+    sender_thread.join();
 
-	if (processor_thread.joinable())
-		processor_thread.join();
+  if (processor_thread.joinable())
+    processor_thread.join();
 
-	parent->disconnect(address);
+  parent->disconnect(address);
 }

@@ -5,37 +5,37 @@
 using namespace std;
 
 Message MessageQueue::pop() {
-	messages.acquire();
+  messages.acquire();
 
-	lock_guard lock(mtx);
-	Message res = msgq.front();
-	msgq.pop();
+  lock_guard lock(mtx);
+  Message res = msgq.front();
+  msgq.pop();
 
-	return res;
+  return res;
 }
 
 std::optional<Message> MessageQueue::pop(unsigned time) {
-	chrono::milliseconds ms{time};
+  chrono::milliseconds ms{time};
 
-	if (!messages.try_acquire_for(ms))
-		return nullopt;
+  if (!messages.try_acquire_for(ms))
+    return nullopt;
 
-	lock_guard lock(mtx);
+  lock_guard lock(mtx);
 
-	Message res = std::move(msgq.front());
-	msgq.pop();
+  Message res = std::move(msgq.front());
+  msgq.pop();
 
-	return res;
+  return res;
 }
 
 void MessageQueue::push(Message message) {
-	lock_guard lock(mtx);
-	msgq.push(std::move(message));
-	messages.release();
+  lock_guard lock(mtx);
+  msgq.push(std::move(message));
+  messages.release();
 }
 
 bool MessageQueue::empty() {
-	// Cambiar por un chequeo de messages?
-	lock_guard lock(mtx);
-	return msgq.empty();
+  // Cambiar por un chequeo de messages?
+  lock_guard lock(mtx);
+  return msgq.empty();
 }
