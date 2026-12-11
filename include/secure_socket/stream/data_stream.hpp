@@ -6,6 +6,7 @@
 #include <unistd.h>
 #include <vector>
 
+// El número más grande que entra en 16 bits
 #define BUFF_SIZE 65535
 
 using namespace std;

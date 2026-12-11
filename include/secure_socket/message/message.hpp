@@ -67,4 +67,6 @@ public:
   // Esto incluye el header, con números de secuencia, ventana de recepción
   // y flags, y el payload.
   vector<uint8_t> to_bytes() &&;
+  // Obtiene un string que representa el mensaje.
+  string to_s() const;
 };

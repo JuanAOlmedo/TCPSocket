@@ -1,5 +1,7 @@
 #include "secure_socket/state/connected.hpp"
+#include "secure_socket/logger/logger.hpp"
 #include "secure_socket/message/message.hpp"
+
 #include <algorithm>
 #include <optional>
 #include <random>
@@ -71,6 +73,11 @@ void Connected::sender() {
     // tiene payload para calcular RTTs
     if (message->get_payload_length() > 0)
       congestion_controller.packet_sent(message->get_sequence_num());
+
+#ifdef ENABLE_LOGGING
+    Logger::event("Connected, " + to_string((size_t)this),
+                  "Enviando mensaje:\n" + message->to_s());
+#endif
 
     auto bytes = std::move(*message).to_bytes();
 

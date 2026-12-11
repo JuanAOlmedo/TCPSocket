@@ -1,7 +1,9 @@
 #include "secure_socket/congestion/congestion_controller.hpp"
+#include "secure_socket/congestion/congestion_avoidance.hpp"
 #include "secure_socket/congestion/congestion_state.hpp"
 #include "secure_socket/congestion/fast_recovery.hpp"
 #include "secure_socket/congestion/slow_start.hpp"
+#include "secure_socket/logger/logger.hpp"
 
 #define INITIAL_THRESHOLD 65536
 
@@ -28,8 +30,18 @@ pair<bool, bool> CongestionController::ack_arrives(unsigned ack_num,
 
   auto new_state = state->ack_arrives(ack_num, removed);
   bool state_change = new_state != NULL;
-  if (state_change)
+  if (state_change) {
+#ifdef ENABLE_LOGGING
+    string new_state_name = dynamic_cast<CongestionAvoidance *>(new_state.get())
+                                ? "CongestionAvoidance"
+                            : dynamic_cast<FastRecovery *>(new_state.get())
+                                ? "FastRecovery"
+                                : "SlowStart";
+    Logger::event("CongestionController, " + to_string((size_t)this),
+                  "Cambiando de estado a " + new_state_name);
+#endif
     state = std::move(new_state);
+  }
 
   bool fast_recovery = dynamic_cast<FastRecovery *>(state.get());
 
@@ -60,8 +72,18 @@ void CongestionController::timeout() {
   rtt_calculator.cancel_sample();
 
   auto new_state = state->timeout();
-  if (new_state)
+  if (new_state) {
+#ifdef ENABLE_LOGGING
+    string new_state_name = dynamic_cast<CongestionAvoidance *>(new_state.get())
+                                ? "CongestionAvoidance"
+                            : dynamic_cast<FastRecovery *>(new_state.get())
+                                ? "FastRecovery"
+                                : "SlowStart";
+    Logger::event("CongestionController, " + to_string((size_t)this),
+                  "Cambiando de estado a " + new_state_name);
+#endif
     state = std::move(new_state);
+  }
 }
 
 unsigned CongestionController::get_max_sendable() {

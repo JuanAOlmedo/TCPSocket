@@ -1,6 +1,10 @@
 #include "secure_socket/message/message.hpp"
+#include "secure_socket/logger/logger.hpp"
 #include "secure_socket/stream/data_stream.hpp"
 #include <cstring>
+#include <sstream>
+#include <iomanip>
+#include <cstdint>
 #include <memory.h>
 
 using namespace std;
@@ -48,7 +52,12 @@ Message::Message(const uint8_t *payload, unsigned length, bool is_ack,
                  uint16_t recieve_window)
     : payload(payload, payload + length), ack(is_ack), syn(is_syn), fin(is_fin),
       sequence_num(seq_num), ack_num(ack_num), recieve_window(recieve_window),
-      urgent(false) {}
+      urgent(false) {
+#ifdef ENABLE_LOGGING
+  Logger::event("Message",
+                "Mensaje creado de tamaño " + to_string(length) + ".");
+#endif
+}
 
 Message::Message(const uint8_t *payload, unsigned length)
     : payload({payload, payload + length}), ack(false), syn(false), fin(false),
@@ -116,4 +125,28 @@ vector<uint8_t> Message::to_bytes() && {
 
   bytes.insert(bytes.end(), payload.begin(), payload.end());
   return bytes;
+}
+
+string Message::to_s() const {
+  string res;
+
+  res += "SYN = " + to_string(syn) + "\n";
+  res += "ACK = " + to_string(ack) + "\n";
+  res += "FIN = " + to_string(fin) + "\n";
+  res += "seqnum = " + to_string(sequence_num) + "\n";
+  res += "acknum = " + to_string(ack_num) + "\n";
+  res += "recvw = " + to_string(recieve_window) + "\n";
+  res += "size = " + to_string(payload.size()) + "\n";
+
+  for (size_t i = 0; i < payload.size(); i++) {
+    std::ostringstream ss;
+    ss << std::uppercase << std::hex
+       << std::setw(2) << std::setfill('0')
+       << static_cast<int>(payload[i]);
+
+    res += ss.str();
+    res += i % 10 == 9 ? "\n" : " ";
+  }
+
+  return res;
 }
