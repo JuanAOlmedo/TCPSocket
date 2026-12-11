@@ -1,6 +1,6 @@
 CXX      := g++
 
-CXXFLAGS := -std=c++23 -Wall -Wextra -Wpedantic \
+CXXFLAGS := -std=c++23 -Wall -Wextra -Wpedantic -Wsign-conversion -Wsign-compare \
             -g -O3 -fno-omit-frame-pointer \
             -Iinclude -Iexternal
 

@@ -138,6 +138,7 @@ string Message::to_s() const {
   res += "recvw = " + to_string(recieve_window) + "\n";
   res += "size = " + to_string(payload.size()) + "\n";
 
+  #if LOG_MESSAGES > 0
   for (size_t i = 0; i < payload.size(); i++) {
     std::ostringstream ss;
     ss << std::uppercase << std::hex
@@ -147,6 +148,7 @@ string Message::to_s() const {
     res += ss.str();
     res += i % 10 == 9 ? "\n" : " ";
   }
+  #endif
 
   return res;
 }

@@ -10,6 +10,12 @@ using namespace std;
 
 Connected::Connected(int skt, sockaddr_in address)
     : congestion_controller(), out_queue(), send_stream(1), stream(1) {
+#ifdef ENABLE_LOGGING
+  Logger::event("Connected, " + to_string((size_t)this),
+                "Creando instancia con controlador de congestión " +
+                    to_string((size_t)&congestion_controller) + ".");
+#endif
+
   this->skt = skt;
   this->address = address;
 };
@@ -18,6 +24,12 @@ Connected::Connected(int skt, sockaddr_in address,
                      shared_ptr<MessageQueue> in_queue)
     : congestion_controller(), out_queue(), in_queue(std::move(in_queue)),
       send_stream(1), stream(1) {
+#ifdef ENABLE_LOGGING
+  Logger::event("Connected, " + to_string((size_t)this),
+                "Creando instancia con controlador de congestión " +
+                    to_string((size_t)&congestion_controller) + ".");
+#endif
+
   this->skt = skt;
   this->address = address;
 };

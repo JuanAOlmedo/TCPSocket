@@ -2,6 +2,7 @@
 #include <mutex>
 
 #define ENABLE_LOGGING
+#define LOG_MESSAGES 0
 
 class Logger {
 private:

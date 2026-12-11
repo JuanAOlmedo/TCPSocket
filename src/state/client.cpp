@@ -48,7 +48,7 @@ void Client::reciever() {
         addr_in.sin_addr.s_addr != address.sin_addr.s_addr)
       continue; // No es del correcto
 
-    in_queue->push(Message::from_bytes(buffer, recvd));
+    in_queue->push(Message::from_bytes(buffer, static_cast<unsigned int>(recvd)));
   }
 }
 

@@ -38,7 +38,8 @@ pair<bool, bool> CongestionController::ack_arrives(unsigned ack_num,
                                 ? "FastRecovery"
                                 : "SlowStart";
     Logger::event("CongestionController, " + to_string((size_t)this),
-                  "Cambiando de estado a " + new_state_name);
+                  "Cambiando de estado a " + new_state_name + " (" +
+                      to_string((size_t)new_state.get()) + ").");
 #endif
     state = std::move(new_state);
   }
@@ -80,7 +81,8 @@ void CongestionController::timeout() {
                                 ? "FastRecovery"
                                 : "SlowStart";
     Logger::event("CongestionController, " + to_string((size_t)this),
-                  "Cambiando de estado a " + new_state_name);
+                  "Cambiando de estado a " + new_state_name + " (" +
+                      to_string((size_t)new_state.get()) + ").");
 #endif
     state = std::move(new_state);
   }
