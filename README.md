@@ -1,180 +1,40 @@
 # Implementación de TCP
+Una implementación desde cero del protocolo TCP en C++ con algoritmos de control de congestión, manejo de mensajes concurrentes y transmisión confiable de datos, construida sobre UDP. Incluye una aplicación de ejemplo similar a telnet que demuestra su uso.
 
-Una implementación desde cero del protocolo TCP en C++ con algoritmos de control de congestión, manejo de mensajes concurrentes y transmisión confiable de datos, construida sobre UDP. Incluye una aplicación de ejemplo que demuestra el uso de la implementación.
+La implementación tiene en cuenta los aspectos principales de TCP, menos el fin de conexiones. Es capaz de recuperarse cuando hay pérdida de paquetes o cuando llegan desordenados, tiene en cuenta la demora de los paquetes para saber cuánto esperar hasta un reenvío, implementa control de congestión al estilo TCP Reno y soporta conexiones cliente-servidor, donde un servidor puede tener más de un cliente concurrente.
 
-## Tabla de Contenidos
+### Ejemplo de uso de la interfaz
+Servidor:
 
-- [Características](#características)
-- [Arquitectura](#arquitectura)
-- [Requisitos](#requisitos)
-- [Compilación](#compilación)
-- [Uso](#uso)
-- [Estructura del Proyecto](#estructura-del-proyecto)
-- [Highlights de Implementación](#highlights-de-implementación)
-- [Testing](#testing)
-- [Limitaciones Actuales](#limitaciones-actuales)
-- [Depuración y Solución de Problemas](#depuración-y-solución-de-problemas)
-- [Referencias](#referencias)
+```c++
+SecureSocket skt;
+skt.bind("0.0.0.0", 1234); // Asignarse una IP y puerto
+skt.listen(); // Permitir que se conecten clientes
 
-## Características
-
-### Implementación del Protocolo Principal
-- **Establecimiento de Conexión**: Handshake SYN/SYN-ACK
-- **Entrega Confiable**: Confirmaciones acumulativas y retransmisión
-- **Control de Flujo**: Advertencia de ventana del receptor
-- **Control de Congestión**: Máquina de estados de tres estados (Slow Start → Congestion Avoidance → Fast Recovery), estilo TCP Reno
-- **Simulación de Pérdida de Paquetes**: Probabilidad de pérdida del 5% para testing realista
-
-### Highlights de Arquitectura
-- **Patrón State**: Separación clara entre estados de socket y entre estados de congestión
-- **Procesamiento Concurrente**: Threads separados para envío, recepción y procesamiento de ACKs
-- **Colas Thread-Safe**: Colas de mensajes protegidas con mutex para comunicación entre threads
-- **Seguridad de Memoria**: Uso exclusivo de smart pointers de C++ (`unique_ptr`, `shared_ptr`)
-
-### Aplicación de Chat
-- Mensajería bidireccional en tiempo real
-- Interfaz de terminal limpia con gestión adecuada del prompt
-- Modelo cliente-servidor con múltiples conexiones simultáneas
-- Puerto del servidor y parámetros de conexión del cliente personalizables
-
-## Arquitectura
-
-```
-SecureSocket (API Pública)
-    └── State (Base Abstracta)
-            ├── Initialized (Estado inicial, maneja bind/connect/listen)
-            ├── Listening (Servidor aceptando conexiones)
-            └── Connected (Abstracta, para conexiones activas)
-                    ├── Client (Conexión saliente)
-                    └── Server (Conexión entrante del listener)
-
-Sistema de Control de Congestión
-    ├── CongestionController (Coordinador principal)
-    ├── CongestionState (Base abstracta)
-    │   ├── SlowStart (Fase de crecimiento exponencial)
-    │   ├── CongestionAvoidance (Fase de crecimiento lineal)
-    │   └── FastRecovery (Fase de recuperación de pérdidas)
-    └── RTTCalculator (Cálculo adaptativo de timeout)
-
-Sistema de Mensajes
-    ├── Message (Header fijo + payload variable)
-    ├── MessageQueue (Cola thread-safe)
-    └── DataStream (Buffer de bytes ordenado para entrega en orden)
+unique_ptr<SecureSocket> client = skt.accept(); // Esperar que llegue un cliente
+vector<uint8_t> received = client->recieve(); // Obtener lo que nos mande el cliente
 ```
 
-### Modelo de Threading
+Cliente:
 
-Cada socket `Connected` ejecuta tres threads daemon:
+```c++
+SecureSocket skt;
+skt.bind("0.0.0.0", 0);
+skt.connect("127.0.0.1", 1234); // Conectarse al servidor
 
-1. **Processor**: Maneja ACKs y datos entrantes, actualiza ventana de congestión y gestiona el envío de mensajes escribiendo a una cola
-2. **Sender**: Lee de la cola de salida y envía mensajes vía UDP
-3.1. **Receiver** (Cliente): Toma y guarda paquetes en una cola
-3.2. **Receiver** (Servidor): Filtra paquetes y demultiplexa entre todas las conexiones existenes de ese puerto
-
-## Compilación
-
-Solo se probó la compilación en macOS, pero cualquier sistema compatible con POSIX y con C++23 o superior debería soportarla.
-
-Se puede usar g++:
-
-```bash
-cd sockets
-g++ -std=c++23 -pthread -Iinclude -o secure_socket app/main.cpp src/secure_socket.cpp src/state/*.cpp src/message/*.cpp src/stream/*.cpp src/congestion/*.cpp
+skt.send("hola!", 6); // Especificar la cantidad de bytes
 ```
 
-O se puede usar make directamente si está disponible:
+## Aplicación de ejemplo
+La aplicación permite enviar mensajes de forma bidireccional en tiempo real. Para usarla, compilar el proyecto con `make` y correr el ejecutable resultante. Se pueden abrir conexiones en un puerto con `./app listen <puerto>` y se puede conectar a un servidor con `./app connect <ip> <puerto>`. Por ejemplo:
 
-```bash
-make
-```
-
-## Uso
-
-1. **Iniciar el Servidor** (Terminal 1): El servidor va a escuchar en el puerto 8080
-   ```bash
-   ./secure_socket 8080
-   ```
-
-2. **Iniciar el Cliente** (Terminal 2)
-   ```bash
-   ./secure_socket 127.0.0.1 8080
-   ```
-
-3. **Enviar Mensajes**
-   - Escribir en cualquier terminal y presionar Enter
-   - Los mensajes aparecen en la otra terminal con identificación del remitente
-
-## Estructura del Proyecto
-
-```
-sockets/
-├── app/
-│   └── main.cpp                        # Aplicación CLI interactiva
-├── include/
-│   └── secure_socket/
-│       ├── secure_socket.h             # API pública
-│       ├── state/                      # Posibles estados del socket
-│       ├── message/                    # Estructura de mensajes y colas
-│       ├── congestion/                 # Control de congestión
-│       └── stream/                     # Buffer de entrega ordenada
-├── src/                                # Implementación
-└── docs/
-    └── architecture.md                 # Documentación de diseño detallado
-```
-
-## Highlights de Implementación
-
-### 1. Manejo de Protocolo con Estados
-
-El **Patrón State** encapsula la lógica del protocolo en cada etapa:
-- `Initialized`: Esperando operaciones bind/connect/listen
-- `Listening`: Lado servidor, aceptando nuevas conexiones
-- `Connected` (Client/Server): Comunicación bidireccional activa
-
-### 2. Seguridad en Threading y Concurrencia
-
-- **Colas de Mensajes**: Protegidas con mutex y semáforos para operaciones bloqueantes
-- **Variables Atómicas**: Para flags de estado no bloqueantes (ej: `running`, valores de RTT)
-- **Aislamiento por Conexión**: Cada conexión de cliente en el servidor tiene threads independientes
-- **Sin Estado Global**: Totalmente reentrante, soporta clientes concurrentes ilimitados
-
-### 3. Mecanismos de Entrega Confiable
-
-- **ACKs Acumulativos**: Confirman todos los bytes recibidos en orden
-- **Detección de ACK Duplicado**: Dispara retransmisión rápida después de 3 duplicados
-- **Retransmisión Basada en Timeout**: Backoff exponencial en paquetes perdidos
-- **Wraparound de Número de Secuencia**: Soporta espacio de secuencia completo de 32-bit
+<img width="1280" height="774" alt="Ejemplo de uso" src="https://github.com/user-attachments/assets/7dcf613e-ebc0-4153-bd1f-07974d46d908" />
 
 ## Testing
-
-Se incluye un conjunto básico de tests de integración que verifican las funcionalidades principales de la implementación, con simulación de pérdida de paquetes y cargas grandes (> 64KB).
-
-Los tests se pueden compilar con:
-
-```bash
-make tests
-```
-
-## Limitaciones Actuales
-
-1. **MTU Fijo**: Codificado a 1500 bytes, sin descubrimiento de MTU de ruta
-2. **Opciones Limitadas**: Sin opciones TCP (SACK, timestamp, window scaling)
-3. **Cierre Graceful**: Sin handshake cuádruple FIN/FIN-ACK
-
-## Depuración y Solución de Problemas
-
-### Salida de Debug
-
-Agregar a `src/state/connected.cpp` para logging detallado:
-
-```cpp
-#define DEBUG 1
-#ifdef DEBUG
-    cerr << "[" << this << "] Sent: seq=" << seq_num 
-         << " size=" << bytes.size() << endl;
-#endif
-```
+Se incluye un conjunto básico de tests que verifican las funcionalidades principales de la implementación, con simulación de pérdida de paquetes y cargas grandes. Los tests se pueden compilar con `make tests`.
 
 ## Referencias
+Esta implementación se basa en gran medida en la descripción de TCP y protocolos de red que se encuentra en _Computer Networking: A Top-Down Approach_ de Kurose & Ross.
 
-Esta implementación se basa en gran medida en la muy buena descripción de TCP y protocolos de red que se encuentra en _Computer Networking: A Top-Down Approach_ de Kurose & Ross.
+## Uso de IA
+Algunos tests y parte de la aplicación de muestra fueron escritos con Claude de Anthropic, que también ayudó a evaluar ideas. La implementación y el diseño son míos. 
