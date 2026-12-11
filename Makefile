@@ -1,7 +1,7 @@
 CXX      := g++
 
 CXXFLAGS := -std=c++23 -Wall -Wextra -Wpedantic \
-            -g -fno-omit-frame-pointer \
+            -g -O3 -fno-omit-frame-pointer \
             -Iinclude -Iexternal
 
 # =========================
@@ -15,6 +15,7 @@ CORE_SRC := \
 	src/congestion/fast_recovery.cpp \
 	src/congestion/congestion_avoidance.cpp \
 	src/congestion/rtt_calculator.cpp \
+	src/logger/logger.cpp \
 	src/message/message.cpp \
 	src/message/message_queue.cpp \
 	src/stream/data_stream.cpp \

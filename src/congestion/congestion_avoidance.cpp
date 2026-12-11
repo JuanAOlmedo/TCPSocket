@@ -1,6 +1,7 @@
 #include "secure_socket/congestion/congestion_avoidance.hpp"
 #include "secure_socket/congestion/fast_recovery.hpp"
 #include "secure_socket/congestion/slow_start.hpp"
+#include "secure_socket/logger/logger.hpp"
 
 using namespace std;
 
@@ -13,6 +14,12 @@ unique_ptr<CongestionState> CongestionAvoidance::ack_arrives(unsigned ack_num,
                                                              unsigned removed) {
   if (last_ack_recieved < ack_num) {
     congestion_window = removed * (MTU / congestion_window);
+#ifdef ENABLE_LOGGING
+    Logger::event("CongestionAvoidance, " + to_string((size_t)this),
+                  "Cambiando ventana de congestión a " +
+                      to_string(congestion_window));
+#endif
+
     last_ack_recieved = ack_num;
     return nullptr;
   } else if (last_ack_recieved <= ack_num) {
@@ -28,6 +35,11 @@ unique_ptr<CongestionState> CongestionAvoidance::ack_arrives(unsigned ack_num,
 }
 
 unique_ptr<CongestionState> CongestionAvoidance::timeout() {
+  #ifdef ENABLE_LOGGING
+      Logger::event("CongestionAvoidance, " + to_string((size_t)this),
+                    "Cambiando ventana de congestión a " +
+                        to_string(congestion_window / 2));
+  #endif
   return make_unique<SlowStart>(congestion_window / 2);
 }
 

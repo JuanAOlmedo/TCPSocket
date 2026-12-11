@@ -9,7 +9,7 @@
 *.exe
 
 # Ejecutables generados
-./secure_socket
+/secure_socket
 secure_socket_tests
 
 # =========================
@@ -53,3 +53,7 @@ external/**/out/
 # (ignorá si lo versionás a propósito)
 # =========================
 # external/catch2/
+
+
+# Log
+events.log
