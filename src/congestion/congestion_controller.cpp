@@ -11,7 +11,14 @@ using namespace std;
 
 CongestionController::CongestionController()
     : recieve_window(1), rtt_calculator(),
-      state(make_unique<SlowStart>(INITIAL_THRESHOLD)) {}
+      state(make_unique<SlowStart>(INITIAL_THRESHOLD)) {
+#ifdef ENABLE_LOGGING
+  Logger::event("CongestionController, " + to_string((size_t)this),
+                "Instancia creada con SlowStart (" +
+                    to_string((size_t)state.get()) + ") y RTTCalculator (" +
+                    to_string((size_t)&rtt_calculator) + ").");
+#endif
+}
 
 void CongestionController::packet_sent(unsigned seq_num) {
   unique_lock lock(mtx);

@@ -1,4 +1,6 @@
 #include "secure_socket/congestion/rtt_calculator.hpp"
+#include "secure_socket/logger/logger.hpp"
+
 #include <algorithm>
 #include <cmath>
 
@@ -41,6 +43,12 @@ void RTTCalculator::ack_arrives(unsigned ack_num) {
       dev_rtt = sample_rtt / 2;
       rtt = sample_rtt;
     }
+
+#ifdef ENABLE_LOGGING
+    Logger::event("RTTCalculator, " + to_string((size_t)this),
+                  "Cambiando estimación de RTT a " + to_string(rtt) +
+                      " con dev " + to_string(dev_rtt) + ".");
+#endif
   }
 }
 

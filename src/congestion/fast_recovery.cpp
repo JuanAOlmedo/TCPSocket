@@ -18,7 +18,7 @@ FastRecovery::ack_arrives(unsigned ack_num, [[maybe_unused]] unsigned removed) {
 #endif
     return nullptr;
   } else if (ack_num > last_ack_recieved) {
-    return make_unique<CongestionAvoidance>(thresh, thresh, last_ack_recieved);
+    return make_unique<CongestionAvoidance>(thresh, thresh, ack_num);
   }
 
   return nullptr;

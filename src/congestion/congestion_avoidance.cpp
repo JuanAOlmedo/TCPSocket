@@ -13,7 +13,7 @@ CongestionAvoidance::CongestionAvoidance(unsigned thresh,
 unique_ptr<CongestionState> CongestionAvoidance::ack_arrives(unsigned ack_num,
                                                              unsigned removed) {
   if (last_ack_recieved < ack_num) {
-    congestion_window = removed * (MTU / congestion_window);
+    congestion_window += MTU * removed / (float)congestion_window;
 #ifdef ENABLE_LOGGING
     Logger::event("CongestionAvoidance, " + to_string((size_t)this),
                   "Cambiando ventana de congestión a " +
@@ -35,11 +35,11 @@ unique_ptr<CongestionState> CongestionAvoidance::ack_arrives(unsigned ack_num,
 }
 
 unique_ptr<CongestionState> CongestionAvoidance::timeout() {
-  #ifdef ENABLE_LOGGING
-      Logger::event("CongestionAvoidance, " + to_string((size_t)this),
-                    "Cambiando ventana de congestión a " +
-                        to_string(congestion_window / 2));
-  #endif
+#ifdef ENABLE_LOGGING
+  Logger::event("CongestionAvoidance, " + to_string((size_t)this),
+                "Cambiando ventana de congestión a " +
+                    to_string(congestion_window / 2));
+#endif
   return make_unique<SlowStart>(congestion_window / 2);
 }
 
