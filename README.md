@@ -37,4 +37,4 @@ Se incluye un conjunto básico de tests que verifican las funcionalidades princi
 Esta implementación se basa en gran medida en la descripción de TCP y protocolos de red que se encuentra en _Computer Networking: A Top-Down Approach_ de Kurose & Ross.
 
 ## Uso de IA
-Algunos tests y parte de la aplicación de muestra fueron escritos con Claude de Anthropic, que también ayudó a evaluar ideas. La implementación y el diseño son míos. 
+Algunos tests y parte de la aplicación de muestra fueron escritos con Claude de Anthropic, que también ayudó a evaluar ideas y en algunos casos a hacer debugging. La implementación y el diseño son míos. 
