@@ -43,7 +43,7 @@ void Connected::send(const void *buffer, size_t size) {
   send_stream.wait_for_empty(1000);
 }
 
-vector<uint8_t> Connected::recieve() {
+vector<uint8_t> Connected::receive() {
   stream.wait_for_data();
   auto v = stream.read_first(BUFF_SIZE);
 
@@ -122,7 +122,7 @@ void Connected::generate_messages(pair<unsigned, vector<uint8_t>> data) {
     unsigned messages_required = bytes.size() / MTU,
              expected_seq_num = stream.get_expected_seq_num(),
              base = send_stream.get_base(),
-             local_recieve_window = BUFF_SIZE - (expected_seq_num - base),
+             local_receive_window = BUFF_SIZE - (expected_seq_num - base),
              size = MTU;
 
     for (unsigned i = 0; i <= messages_required; i++) {
@@ -134,7 +134,7 @@ void Connected::generate_messages(pair<unsigned, vector<uint8_t>> data) {
                          size,
                          true, // Es ACK
                          false, false, seq_num + i * MTU, expected_seq_num,
-                         local_recieve_window);
+                         local_receive_window);
         out_queue.push(std::move(response));
       }
     }
@@ -167,7 +167,7 @@ void Connected::process_incoming_payload(const vector<uint8_t> &bytes,
 
   response.set_ack_num(expected_seq_num);
   response.set_sequence_num(base);
-  response.set_recieve_window(BUFF_SIZE - (expected_seq_num - base) - 1);
+  response.set_receive_window(BUFF_SIZE - (expected_seq_num - base) - 1);
 
   out_queue.push(std::move(response));
 }
@@ -185,7 +185,7 @@ void Connected::processor() {
         unsigned removed = send_stream.remove_until(m->get_ack_num());
 
         auto [can_send, fast_retransmit] = congestion_controller.ack_arrives(
-            m->get_ack_num(), removed, m->get_recieve_window());
+            m->get_ack_num(), removed, m->get_receive_window());
 
         if (can_send) {
           // Si el controlador de congestión indica que se pueden mandar más

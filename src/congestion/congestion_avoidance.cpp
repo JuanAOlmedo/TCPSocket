@@ -7,12 +7,12 @@ using namespace std;
 
 CongestionAvoidance::CongestionAvoidance(unsigned thresh,
                                          unsigned congestion_window,
-                                         unsigned last_ack_recieved)
-    : CongestionState(thresh, congestion_window, last_ack_recieved, 0) {}
+                                         unsigned last_ack_received)
+    : CongestionState(thresh, congestion_window, last_ack_received, 0) {}
 
 unique_ptr<CongestionState> CongestionAvoidance::ack_arrives(unsigned ack_num,
                                                              unsigned removed) {
-  if (last_ack_recieved < ack_num) {
+  if (last_ack_received < ack_num) {
     congestion_window += MTU * removed / (float)congestion_window;
 #ifdef ENABLE_LOGGING
     Logger::event("CongestionAvoidance, " + to_string((size_t)this),
@@ -20,16 +20,16 @@ unique_ptr<CongestionState> CongestionAvoidance::ack_arrives(unsigned ack_num,
                       to_string(congestion_window));
 #endif
 
-    last_ack_recieved = ack_num;
+    last_ack_received = ack_num;
     return nullptr;
-  } else if (last_ack_recieved <= ack_num) {
-    times_recieved++;
+  } else if (last_ack_received <= ack_num) {
+    times_received++;
   }
 
-  if (times_recieved >= 3)
+  if (times_received >= 3)
     // Se recibieron tres ACKs iguales, pasar al estado FastRecovery
     return make_unique<FastRecovery>(congestion_window / 2, thresh + 3 * MTU,
-                                     last_ack_recieved);
+                                     last_ack_received);
 
   return nullptr;
 }

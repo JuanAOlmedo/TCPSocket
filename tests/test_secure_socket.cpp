@@ -43,7 +43,7 @@ TEST_CASE("SecureSocket acepta una conexión entrante", "[SecureSocket][thread]"
     REQUIRE(accepted != nullptr);
 }
 
-TEST_CASE("send y recieve transmiten datos correctamente", "[SecureSocket][thread]") {
+TEST_CASE("send y receive transmiten datos correctamente", "[SecureSocket][thread]") {
     SecureSocket server;
     server.bind(localhost_addr(40002));
     server.listen();
@@ -69,7 +69,7 @@ TEST_CASE("send y recieve transmiten datos correctamente", "[SecureSocket][threa
     // esperar a que llegue
     this_thread::sleep_for(chrono::milliseconds(50));
 
-    vector<uint8_t> received = accepted->recieve();
+    vector<uint8_t> received = accepted->receive();
 
     REQUIRE(received.size() == sizeof(msg));
     REQUIRE(memcmp(received.data(), msg, sizeof(msg)) == 0);
@@ -99,12 +99,12 @@ TEST_CASE("send puede enviar buffers grandes", "[SecureSocket][thread]") {
 
     this_thread::sleep_for(chrono::milliseconds(10000));
 
-    vector<uint8_t> received = accepted->recieve();
+    vector<uint8_t> received = accepted->receive();
     REQUIRE(received == big);
 }
 
 TEST_CASE("send puede enviar buffers más grandes que el del receptor", "[SecureSocket][thread]") {
-    vector<uint8_t> recieved;
+    vector<uint8_t> received;
     vector<uint8_t> big(32 * 1024, 42);
     vector<uint8_t> big2(32 * 1024, 41);
 
@@ -118,11 +118,11 @@ TEST_CASE("send puede enviar buffers más grandes que el del receptor", "[Secure
 
         thread server_thread([&] {
             accepted = server.accept();
-        	recieved = accepted->recieve();
+        	received = accepted->receive();
 
-        	while (running.load() && recieved.size() < 4 * 32 * 1024) {
-        		auto v = accepted->recieve();
-        		recieved.insert(recieved.end(), v.begin(), v.end());
+        	while (running.load() && received.size() < 4 * 32 * 1024) {
+        		auto v = accepted->receive();
+        		received.insert(received.end(), v.begin(), v.end());
         	}
         });
 
@@ -152,5 +152,5 @@ TEST_CASE("send puede enviar buffers más grandes que el del receptor", "[Secure
         big.insert(big.end(), big.begin(), big.end());
     }
     
-    REQUIRE(recieved == big);
+    REQUIRE(received == big);
 }

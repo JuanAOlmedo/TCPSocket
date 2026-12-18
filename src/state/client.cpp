@@ -11,7 +11,7 @@ Client::Client(int skt, sockaddr_in address) : Connected(skt, address) {
 void Client::start() {
   sender_thread = std::thread(&Client::sender, this);
   processor_thread = std::thread(&Client::processor, this);
-  reciever_thread = std::thread(&Client::reciever, this);
+  receiver_thread = std::thread(&Client::receiver, this);
 
   // Cuando se crea el cliente, enviar un ACK
   Message ack(NULL, 0);
@@ -21,13 +21,13 @@ void Client::start() {
 
   ack.set_ack_num(expected_seq_num);
   ack.set_sequence_num(base);
-  ack.set_recieve_window(BUFF_SIZE - (expected_seq_num - base));
+  ack.set_receive_window(BUFF_SIZE - (expected_seq_num - base));
   ack.set_urgent();
 
   out_queue.push(std::move(ack));
 }
 
-void Client::reciever() {
+void Client::receiver() {
   uint8_t buffer[MAX_PKT];
   sockaddr addr{};
 
@@ -62,6 +62,6 @@ void Client::close() {
   if (processor_thread.joinable())
     processor_thread.join();
 
-  if (reciever_thread.joinable())
-    reciever_thread.join();
+  if (receiver_thread.joinable())
+    receiver_thread.join();
 }

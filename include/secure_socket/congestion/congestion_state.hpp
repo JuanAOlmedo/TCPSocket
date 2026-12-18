@@ -10,12 +10,12 @@ using namespace std;
 // SlowStart (el inicial), FastRecovery o CongestionAvoidance.
 class CongestionState {
 protected:
-  unsigned thresh, congestion_window, last_ack_recieved, times_recieved;
+  unsigned thresh, congestion_window, last_ack_received, times_received;
 
 public:
   virtual ~CongestionState() = default;
   CongestionState(unsigned thresh, unsigned congestion_window,
-                  unsigned last_ack_recieved, unsigned times_recieved);
+                  unsigned last_ack_received, unsigned times_received);
   virtual unique_ptr<CongestionState> ack_arrives(unsigned ack_num,
                                                   unsigned removed) = 0;
   virtual unique_ptr<CongestionState> timeout() = 0;

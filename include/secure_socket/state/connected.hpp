@@ -29,5 +29,5 @@ public:
   Connected(int skt, sockaddr_in address);
   Connected(int skt, sockaddr_in address, shared_ptr<MessageQueue> in_queue);
   void send(const void *buffer, size_t size) override;
-  vector<uint8_t> recieve() override;
+  vector<uint8_t> receive() override;
 };

@@ -25,7 +25,7 @@ public:
   virtual void close();
   virtual void bind(const sockaddr_in addr);
   virtual void send(const void *buffer, size_t size);
-  virtual vector<uint8_t> recieve();
+  virtual vector<uint8_t> receive();
   virtual unique_ptr<State> listen();
   virtual unique_ptr<SecureSocket> accept();
   virtual unique_ptr<State> connect(const sockaddr_in addr);

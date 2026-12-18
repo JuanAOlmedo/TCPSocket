@@ -14,7 +14,7 @@ void State::send([[maybe_unused]] const void *buffer,
   throw runtime_error("Conectar o escuchar antes");
 }
 
-vector<uint8_t> State::recieve() {
+vector<uint8_t> State::receive() {
   throw runtime_error("Conectar o escuchar antes");
 }
 

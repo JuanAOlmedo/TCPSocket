@@ -58,6 +58,6 @@ void SecureSocket::send(const void *buffer, size_t size) {
 	state->send(buffer, size);
 }
 
-vector<uint8_t> SecureSocket::recieve() {
-	return state->recieve();
+vector<uint8_t> SecureSocket::receive() {
+	return state->receive();
 }

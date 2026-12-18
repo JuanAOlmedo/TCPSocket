@@ -12,7 +12,7 @@ skt.bind("0.0.0.0", 1234); // Asignarse una IP y puerto
 skt.listen(); // Permitir que se conecten clientes
 
 unique_ptr<SecureSocket> client = skt.accept(); // Esperar que llegue un cliente
-vector<uint8_t> received = client->recieve(); // Obtener lo que nos mande el cliente
+vector<uint8_t> received = client->receive(); // Obtener lo que nos mande el cliente
 ```
 
 Cliente:

@@ -12,7 +12,7 @@ void receiver(SecureSocket *client, const atomic<bool> &running,
               atomic<int> &turn, const string &nombre) {
   vector<uint8_t> v;
   while (running) {
-    auto r = client->recieve();
+    auto r = client->receive();
     v.insert(v.end(), r.begin(), r.end());
 
     auto pos = find(v.begin(), v.end(), '\n');

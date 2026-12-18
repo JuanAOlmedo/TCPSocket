@@ -8,7 +8,7 @@ using namespace std;
 
 class CongestionController {
 private:
-  uint16_t recieve_window;
+  uint16_t receive_window;
   RTTCalculator rtt_calculator;
   mutex mtx;
   unique_ptr<CongestionState> state;
@@ -16,7 +16,7 @@ private:
 public:
   CongestionController();
   pair<bool, bool> ack_arrives(uint32_t ack_num, unsigned removed,
-                               uint16_t recieve_window);
+                               uint16_t receive_window);
   void packet_sent(uint32_t seq_num);
   void timeout();
   unsigned get_max_sendable();

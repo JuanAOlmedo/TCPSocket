@@ -10,14 +10,14 @@
 // de un socket Client
 class Listening : public State {
 private:
-  thread reciever_thread;
+  thread receiver_thread;
   map<pair<uint32_t, unsigned short>, shared_ptr<MessageQueue>> connections;
   queue<tuple<uint32_t, unsigned short, unsigned>> requests;
   mutex requests_mtx;
   mutex connections_mtx;
   counting_semaphore<> requests_semaphore{0};
   atomic<bool> running{true};
-  void reciever();
+  void receiver();
 
 public:
   void start();

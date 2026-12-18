@@ -38,5 +38,5 @@ public:
   // de forma confiable
   void send(const void *buffer, size_t size);
   // Lee bytes que hayan llegado
-  vector<uint8_t> recieve();
+  vector<uint8_t> receive();
 };

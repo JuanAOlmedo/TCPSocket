@@ -10,7 +10,7 @@
 using namespace std;
 
 CongestionController::CongestionController()
-    : recieve_window(1), rtt_calculator(),
+    : receive_window(1), rtt_calculator(),
       state(make_unique<SlowStart>(INITIAL_THRESHOLD)) {
 #ifdef ENABLE_LOGGING
   Logger::event("CongestionController, " + to_string((size_t)this),
@@ -28,10 +28,10 @@ void CongestionController::packet_sent(unsigned seq_num) {
 
 pair<bool, bool> CongestionController::ack_arrives(unsigned ack_num,
                                                    unsigned removed,
-                                                   uint16_t recieve_window) {
+                                                   uint16_t receive_window) {
   unique_lock lock(mtx);
 
-  this->recieve_window = recieve_window;
+  this->receive_window = receive_window;
 
   rtt_calculator.ack_arrives(ack_num);
 
@@ -100,8 +100,8 @@ unsigned CongestionController::get_max_sendable() {
 
   auto congestion_window = state->get_congestion_window();
 
-  if (recieve_window < congestion_window)
-    return recieve_window;
+  if (receive_window < congestion_window)
+    return receive_window;
 
   return congestion_window;
 }

@@ -4,12 +4,12 @@
 #include "secure_socket/logger/logger.hpp"
 
 FastRecovery::FastRecovery(unsigned thresh, unsigned congestion_window,
-                           unsigned last_ack_recieved)
-    : CongestionState(thresh, congestion_window, last_ack_recieved, 0) {}
+                           unsigned last_ack_received)
+    : CongestionState(thresh, congestion_window, last_ack_received, 0) {}
 
 unique_ptr<CongestionState>
 FastRecovery::ack_arrives(unsigned ack_num, [[maybe_unused]] unsigned removed) {
-  if (ack_num == last_ack_recieved) {
+  if (ack_num == last_ack_received) {
     congestion_window += MTU;
 #ifdef ENABLE_LOGGING
     Logger::event("FastRecovery, " + to_string((size_t)this),
@@ -17,7 +17,7 @@ FastRecovery::ack_arrives(unsigned ack_num, [[maybe_unused]] unsigned removed) {
                       to_string(congestion_window));
 #endif
     return nullptr;
-  } else if (ack_num > last_ack_recieved) {
+  } else if (ack_num > last_ack_received) {
     return make_unique<CongestionAvoidance>(thresh, thresh, ack_num);
   }
 

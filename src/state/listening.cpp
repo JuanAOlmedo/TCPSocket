@@ -8,10 +8,10 @@ using namespace std;
 Listening::Listening(int skt) { this->skt = skt; }
 
 void Listening::start() {
-  reciever_thread = std::thread(&Listening::reciever, this);
+  receiver_thread = std::thread(&Listening::receiver, this);
 }
 
-void Listening::reciever() {
+void Listening::receiver() {
   uint8_t buffer[MAX_PKT];
   sockaddr addr{};
 
@@ -101,6 +101,6 @@ void Listening::close() {
   running.store(false);
   ::close(skt);
 
-  if (reciever_thread.joinable())
-    reciever_thread.join();
+  if (receiver_thread.joinable())
+    receiver_thread.join();
 }

@@ -37,21 +37,21 @@ Message Message::from_bytes(uint8_t *data, unsigned length) {
 
   uint32_t sequence_num = read32(0);
   uint32_t ack_num = read32(4);
-  uint16_t recieve_window = read16(8);
+  uint16_t receive_window = read16(8);
   uint16_t flags = read16(10);
 
   const uint8_t *payload = data + HEADER_SIZE;
   unsigned payload_len = length - HEADER_SIZE;
 
   return Message(payload, payload_len, (flags & ACK) != 0, (flags & SYN) != 0,
-                 (flags & FIN) != 0, sequence_num, ack_num, recieve_window);
+                 (flags & FIN) != 0, sequence_num, ack_num, receive_window);
 }
 
 Message::Message(const uint8_t *payload, unsigned length, bool is_ack,
                  bool is_syn, bool is_fin, uint32_t seq_num, uint32_t ack_num,
-                 uint16_t recieve_window)
+                 uint16_t receive_window)
     : payload(payload, payload + length), ack(is_ack), syn(is_syn), fin(is_fin),
-      sequence_num(seq_num), ack_num(ack_num), recieve_window(recieve_window),
+      sequence_num(seq_num), ack_num(ack_num), receive_window(receive_window),
       urgent(false) {
 #ifdef ENABLE_LOGGING
   Logger::event("Message",
@@ -61,7 +61,7 @@ Message::Message(const uint8_t *payload, unsigned length, bool is_ack,
 
 Message::Message(const uint8_t *payload, unsigned length)
     : payload({payload, payload + length}), ack(false), syn(false), fin(false),
-      sequence_num(0), ack_num(0), recieve_window(0), urgent(false) {}
+      sequence_num(0), ack_num(0), receive_window(0), urgent(false) {}
 
 void Message::set_payload(const uint8_t *payload, unsigned length) {
   this->payload = {payload, payload + length};
@@ -74,7 +74,7 @@ void Message::set_ack_num(uint32_t num) {
   this->ack_num = num;
 }
 
-void Message::set_recieve_window(uint16_t num) { this->recieve_window = num; }
+void Message::set_receive_window(uint16_t num) { this->receive_window = num; }
 
 void Message::set_ack(bool value) { ack = value; }
 
@@ -96,7 +96,7 @@ uint32_t Message::get_ack_num() { return ack_num; }
 
 uint32_t Message::get_sequence_num() { return sequence_num; }
 
-uint16_t Message::get_recieve_window() { return this->recieve_window; }
+uint16_t Message::get_receive_window() { return this->receive_window; }
 
 unsigned Message::get_payload_length() { return payload.size(); }
 
@@ -120,7 +120,7 @@ vector<uint8_t> Message::to_bytes() && {
 
   push32(sequence_num);
   push32(ack_num);
-  push16(recieve_window);
+  push16(receive_window);
   push16(ack | (syn << 1) | (fin << 2));
 
   bytes.insert(bytes.end(), payload.begin(), payload.end());
@@ -135,7 +135,7 @@ string Message::to_s() const {
   res += "FIN = " + to_string(fin) + "\n";
   res += "seqnum = " + to_string(sequence_num) + "\n";
   res += "acknum = " + to_string(ack_num) + "\n";
-  res += "recvw = " + to_string(recieve_window) + "\n";
+  res += "recvw = " + to_string(receive_window) + "\n";
   res += "size = " + to_string(payload.size()) + "\n";
 
   #if LOG_MESSAGES > 0
