@@ -3,6 +3,9 @@ Una implementación desde cero del protocolo TCP en C++ con algoritmos de contro
 
 La implementación tiene en cuenta los aspectos principales de TCP, menos el fin de conexiones. Es capaz de recuperarse cuando hay pérdida de paquetes o cuando llegan desordenados, tiene en cuenta la demora de los paquetes para saber cuánto esperar hasta un reenvío, implementa control de congestión al estilo TCP Reno y soporta conexiones cliente-servidor, donde un servidor puede tener más de un cliente concurrente.
 
+### Nota: En progreso
+El fin de conexiones no está implementado y los tests no siempre ejecutan correctamente. La aplicación sí funciona bien en pruebas manuales.
+
 ### Ejemplo de uso de la interfaz
 Servidor:
 
@@ -37,4 +40,4 @@ Se incluye un conjunto básico de tests que verifican las funcionalidades princi
 Esta implementación se basa en gran medida en la descripción de TCP y protocolos de red que se encuentra en _Computer Networking: A Top-Down Approach_ de Kurose & Ross.
 
 ## Uso de IA
-Algunos tests y parte de la aplicación de muestra fueron escritos con Claude de Anthropic, que también ayudó a evaluar ideas. La implementación y el diseño son míos. 
+Algunos tests y parte de la aplicación de muestra fueron escritos con Claude de Anthropic, que también ayudó a evaluar ideas y en algunos casos a hacer debugging. La implementación y el diseño son míos. 
